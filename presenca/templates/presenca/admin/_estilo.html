@@ -20,7 +20,8 @@
     .pr-filtros input, .pr-filtros select, .pr-form input, .pr-form select {
         width: 100%; padding: 0.7rem 0.8rem; border: 1px solid #d9cbe4; border-radius: 10px; font-size: 0.95rem; background: #fff; box-sizing: border-box;
     }
-    .pr-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.9rem; align-items: end; }
+    .pr-filtros-resumo { grid-template-columns: 1.6fr 1.2fr 1fr auto; }
+    .pr-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 0.9rem; align-items: end; }
     .pr-form .ajuda { grid-column: 1 / -1; color: #7b7580; font-size: 0.85rem; margin: -0.3rem 0 0 0; }
 
     .pr-btn { display: inline-block; padding: 0.6rem 1rem; border-radius: 10px; border: 1px solid #e5d7f1; background: #f3eafb; color: #6b2d8f; font-weight: 700; font-size: 0.85rem; cursor: pointer; text-decoration: none; line-height: 1.2; }
@@ -37,7 +38,7 @@
     .pr-rotulo { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
     .pr-rotulo strong { color: #35203f; font-size: 1.1rem; }
 
-    .pr-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; margin-bottom: 1.25rem; }
+    .pr-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 0.75rem; margin-bottom: 1.25rem; }
     .pr-kpi { background: #fff; border: 1px solid #ebe3f1; border-radius: 14px; padding: 0.9rem 1rem; }
     .pr-kpi small { display: block; color: #7b7580; font-weight: 600; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.03em; }
     .pr-kpi strong { font-size: 1.6rem; color: #35203f; }
@@ -82,7 +83,7 @@
 
     @media (max-width: 900px) { .pr-filtros { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 560px) {
-        .pr-filtros { grid-template-columns: 1fr; }
+        .pr-filtros, .pr-filtros-resumo { grid-template-columns: 1fr; }
         .pr-linha .acoes { width: 100%; }
         .pr-linha .acoes .pr-btn, .pr-linha .acoes form { flex: 1 1 auto; }
         .pr-linha .acoes form .pr-btn { width: 100%; }

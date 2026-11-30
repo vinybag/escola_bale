@@ -13,7 +13,7 @@
     
     {% for personagem, avaliacao in avaliacoes.items %}
     <div style="background: white; border-radius: 10px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05);">
-        <h3 style="color: #b07a84; margin-bottom: 1rem;">Personagem: {{ personagem }}</h3>
+        <h3 style="color: #6b2d8f; margin-bottom: 1rem;">Personagem: {{ personagem }}</h3>
         
         <div style="display: grid; gap: 1rem;">
             <div>
@@ -40,11 +40,11 @@
     </div>
     {% endfor %}
     
-    <div style="display: flex; gap: 1rem; margin-top: 1rem;">
-        <button type="submit" name="salvar" class="btn btn-primary" style="background: #3498db;">
+    <div style="display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem;">
+        <button type="submit" name="salvar" class="btn btn-primary">
             Salvar Avaliação
         </button>
-        <button type="button" onclick="window.print();" class="btn btn-primary" style="background: #b07a84;">
+        <button type="button" onclick="window.print();" class="btn btn-primary">
             Imprimir / Salvar PDF
         </button>
         <a href="{% url 'admin_dashboard:inscricoes_audicao' %}" 

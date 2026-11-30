@@ -1,0 +1,169 @@
+{% comment %}
+  RESPONSIVO GLOBAL (celular / tablet / desktop)
+
+  Este arquivo é incluído no <head> de TODOS os layouts do sistema
+  (site, admin, professor, check-in). Ele garante, em qualquer página
+  nova, sem trabalho extra:
+    1. a página nunca ganha barra de rolagem lateral;
+    2. textos longos (e-mails, nomes) quebram linha em vez de estourar;
+    3. campos e imagens nunca passam da largura da tela;
+    4. tabelas que não cabem na tela viram "cartões" empilhados
+       (cada linha vira um cartão, com o nome da coluna ao lado do valor).
+
+  Para uma tabela que NÃO deve virar cartão, use class="sem-empilhar".
+  As regras abaixo têm especificidade zero (:where), então qualquer CSS
+  de página pode sobrescrevê-las quando fizer sentido.
+{% endcomment %}
+<style id="responsivo-global">
+    /* 1. Rede de segurança: a página nunca rola para o lado. */
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    body { max-width: 100%; overflow-x: clip; }
+
+    /* 2. Texto comprido (e-mail, nome, link) quebra em vez de estourar a tela. */
+    main, .content { overflow-wrap: anywhere; }
+
+    /* 3. Mídia e campos nunca passam da largura do espaço onde estão. */
+    :where(img, video) { max-width: 100%; height: auto; }
+    :where(svg, canvas, iframe) { max-width: 100%; }
+    :where(main, .content) :where(input, select, textarea) { max-width: 100%; box-sizing: border-box; }
+
+    /* 4. Caixas dentro de flex/grid podem encolher (sem isso um campo largo
+          empurra a página para fora da tela). */
+    :where(main, .content) :where(form, div, section, article, fieldset, ul, ol, li, label, details) { min-width: 0; }
+
+    /* 5. Tabelas viram cartões quando não cabem (classe aplicada pelo script abaixo). */
+    main table.rt-empilhar,
+    main table.rt-empilhar tbody,
+    main table.rt-empilhar tfoot,
+    main table.rt-empilhar tr,
+    main table.rt-empilhar td,
+    main table.rt-empilhar tbody th {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+    }
+    main table.rt-empilhar { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+    main table.rt-empilhar thead {
+        position: absolute !important; width: 1px !important; height: 1px !important;
+        overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap !important;
+    }
+    main table.rt-empilhar tr {
+        background: #fff;
+        border: 1px solid #ebe3f1 !important;
+        border-radius: 14px !important;
+        padding: 0.4rem 0.95rem !important;
+        margin: 0 0 0.8rem 0 !important;
+        box-shadow: 0 4px 12px rgba(107, 45, 143, 0.06);
+    }
+    main table.rt-empilhar td,
+    main table.rt-empilhar tbody th {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.85rem;
+        padding: 0.6rem 0 !important;
+        border: 0 !important;
+        border-bottom: 1px solid #f2ecf6 !important;
+        text-align: right !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+    }
+    main table.rt-empilhar td:last-child { border-bottom: 0 !important; }
+    main table.rt-empilhar td[data-label]::before {
+        content: attr(data-label);
+        flex: 0 0 38%;
+        max-width: 38%;
+        text-align: left;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: #6b2d8f;
+    }
+    main table.rt-empilhar .rt-v { flex: 1 1 auto; min-width: 0; text-align: right; }
+    /* células sem título (botões de ação, caixas de seleção) ficam alinhadas à esquerda */
+    main table.rt-empilhar td:not([data-label]) { justify-content: flex-start; flex-wrap: wrap; text-align: left !important; }
+    /* linha "nenhum registro encontrado" */
+    main table.rt-empilhar td[colspan] { justify-content: center; text-align: center !important; }
+</style>
+<script>
+(function () {
+    'use strict';
+
+    // Escreve em cada célula o nome da coluna (usado pelo CSS acima).
+    function rotular(tabela) {
+        var linhaTitulos = null;
+        if (tabela.tHead && tabela.tHead.rows.length) {
+            linhaTitulos = tabela.tHead.rows[tabela.tHead.rows.length - 1];
+        }
+        if (!linhaTitulos) { return; }
+
+        var titulos = [];
+        Array.prototype.forEach.call(linhaTitulos.cells, function (th) {
+            var texto = (th.getAttribute('data-label') || th.textContent || '').replace(/\s+/g, ' ').trim();
+            for (var i = 0; i < (th.colSpan || 1); i++) { titulos.push(texto); }
+        });
+
+        Array.prototype.forEach.call(tabela.tBodies, function (corpo) {
+            Array.prototype.forEach.call(corpo.rows, function (linha) {
+                var coluna = 0;
+                Array.prototype.forEach.call(linha.cells, function (celula) {
+                    var span = celula.colSpan || 1;
+                    if (!celula.hasAttribute('data-label') && span === 1 && titulos[coluna]) {
+                        celula.setAttribute('data-label', titulos[coluna]);
+                    }
+                    coluna += span;
+                });
+            });
+        });
+    }
+
+    // Agrupa o conteúdo da célula em uma caixa só (para alinhar bonito no cartão).
+    function agrupar(tabela) {
+        Array.prototype.forEach.call(tabela.querySelectorAll('td[data-label]'), function (celula) {
+            if (celula.firstElementChild && celula.firstElementChild.classList.contains('rt-v') && celula.children.length === 1) { return; }
+            if (!celula.childNodes.length) { return; }
+            var caixa = document.createElement('div');
+            caixa.className = 'rt-v';
+            while (celula.firstChild) { caixa.appendChild(celula.firstChild); }
+            celula.appendChild(caixa);
+        });
+    }
+
+    function ajustar() {
+        var celular = window.innerWidth <= 640;
+        Array.prototype.forEach.call(document.querySelectorAll('main table:not(.sem-empilhar)'), function (tabela) {
+            rotular(tabela);
+            tabela.classList.remove('rt-empilhar');
+            var empilhar = celular;
+            if (!empilhar) {
+                var caixa = tabela.parentElement;
+                var largura = caixa ? caixa.clientWidth : 0;
+                empilhar = largura > 0 && (tabela.scrollWidth > largura + 1 || tabela.offsetWidth > largura + 1);
+            }
+            if (empilhar) {
+                agrupar(tabela);
+                tabela.classList.add('rt-empilhar');
+            }
+        });
+    }
+
+    var espera = null;
+    function agendar() {
+        if (espera) { clearTimeout(espera); }
+        espera = setTimeout(ajustar, 80);
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        ajustar();
+        var area = document.querySelector('main');
+        if (area && window.MutationObserver) {
+            new MutationObserver(agendar).observe(area, { childList: true, subtree: true });
+        }
+    });
+    window.addEventListener('load', ajustar);
+    window.addEventListener('resize', agendar);
+    window.addEventListener('orientationchange', agendar);
+})();
+</script>

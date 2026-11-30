@@ -24,7 +24,7 @@
 
     .avisos-filtros form {
         display: grid;
-        grid-template-columns: minmax(220px, 2fr) minmax(180px, 1fr) minmax(200px, 1fr) auto;
+        grid-template-columns: minmax(min(220px, 100%), 2fr) minmax(min(180px, 100%), 1fr) minmax(min(200px, 100%), 1fr) auto;
         gap: 1rem;
         align-items: end;
     }
@@ -225,7 +225,7 @@
         border: 1px solid #ece3f2;
     }
 
-    @media (max-width: 992px) {
+    @media (max-width: 1200px) {
         .avisos-filtros form {
             grid-template-columns: 1fr 1fr;
         }

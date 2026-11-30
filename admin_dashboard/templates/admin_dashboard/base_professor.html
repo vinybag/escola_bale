@@ -114,8 +114,8 @@
         /* Content */
         .content {
             flex: 1;
+            min-width: 0;
             padding: 1.5rem;
-            overflow-x: auto;
         }
         
         .page-header {
@@ -135,7 +135,7 @@
         /* Cards */
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
             gap: 1rem;
             margin-bottom: 2rem;
         }
@@ -176,13 +176,13 @@
         }
         
         .btn-primary {
-            background: linear-gradient(135deg, #2c3e50, #b07a84);
+            background: linear-gradient(135deg, #6b2d8f, #7e3aa5);
             color: white;
         }
         
         .btn-primary:hover {
             transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(176, 122, 132, 0.3);
+            box-shadow: 0 5px 15px rgba(107, 45, 143, 0.3);
         }
         
         /* Messages */
@@ -336,6 +336,7 @@
             }
         }
     </style>
+    {% include '_responsivo.html' %}
 </head>
 <body>
     

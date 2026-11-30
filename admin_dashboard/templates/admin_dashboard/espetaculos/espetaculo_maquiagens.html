@@ -405,7 +405,7 @@
     .maq-pend-item input:focus-visible + span { outline: 2px solid #6b2d8f; outline-offset: 2px; }
     .maq-grade { overflow-x: auto; }
     .maq-grade-linha {
-        display: grid; grid-template-columns: 72px repeat(var(--cols, 1), minmax(150px, 1fr));
+        display: grid; grid-template-columns: 72px repeat(var(--cols, 1), minmax(min(150px, 100%), 1fr));
         gap: 6px; margin-bottom: 6px; align-items: stretch;
     }
     .maq-grade-cab { font-weight: 600; font-size: 0.9rem; color: #4a235f; padding: 0.2rem 0.1rem; }
