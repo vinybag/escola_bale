@@ -1,8 +1,12 @@
 from datetime import date, datetime
 from decimal import Decimal
 import json
+import re
+import time
 
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -108,15 +112,120 @@ def obter_aulas_com_status(configuracao):
     ]
 
 
+CAMPOS_FORMULARIO_PUBLICO = (
+    "nome_responsavel",
+    "nome_aluna",
+    "idade_aluna",
+    "email",
+    "telefone",
+    "aula",
+    "data",
+)
+
+
+def valores_do_formulario(post):
+    """
+    Guarda o que a pessoa digitou, para devolver o formulário já preenchido
+    quando houver algum erro (ninguém precisa digitar tudo de novo).
+    """
+    return {
+        campo: (post.get(campo) or "").strip()
+        for campo in CAMPOS_FORMULARIO_PUBLICO
+    }
+
+
+def validar_dados_pessoais(valores):
+    """
+    Confere nome, idade, e-mail e telefone antes de gravar qualquer coisa.
+    Devolve (dados_limpos, None) ou (None, mensagem_de_erro).
+    """
+    nome_responsavel = valores["nome_responsavel"]
+    nome_aluna = valores["nome_aluna"]
+
+    if not nome_responsavel or not nome_aluna:
+        return None, "Preencha o nome do responsável e o nome da aluna(o)."
+
+    if len(nome_responsavel) > 100 or len(nome_aluna) > 100:
+        return None, "Os nomes podem ter no máximo 100 caracteres."
+
+    idade_texto = valores["idade_aluna"]
+
+    if not re.fullmatch(r"\d{1,3}", idade_texto) or int(idade_texto) > 120:
+        return None, "Informe a idade só com números inteiros (exemplo: 7)."
+
+    email = valores["email"]
+
+    try:
+        validate_email(email)
+    except ValidationError:
+        return None, "Informe um e-mail válido (exemplo: nome@email.com)."
+
+    telefone = valores["telefone"]
+
+    if len(re.sub(r"\D", "", telefone)) < 8:
+        return None, "Informe um telefone com DDD."
+
+    if len(telefone) > 20:
+        return None, "O telefone pode ter no máximo 20 caracteres."
+
+    return {
+        "nome_responsavel": nome_responsavel,
+        "nome_aluna": nome_aluna,
+        "idade_aluna": int(idade_texto),
+        "email": email,
+        "telefone": telefone,
+    }, None
+
+
+def agendamento_ja_feito(dados, aula, data):
+    """
+    Se a mesma pessoa já enviou este mesmo agendamento (clique duplo, voltar
+    e enviar de novo...), devolve o que já existe em vez de criar outro.
+    """
+    return (
+        Agendamento.objects.filter(
+            email__iexact=dados["email"],
+            nome_aluna__iexact=dados["nome_aluna"],
+            aula=aula,
+            data=data,
+        )
+        .order_by("-id")
+        .first()
+    )
+
+
+def montar_pix_data(asaas, payment_id, tentativas=3, espera=1.0):
+    """
+    O Asaas às vezes demora alguns segundos para liberar o QR Code de uma
+    cobrança recém-criada. Tenta algumas vezes antes de desistir.
+    """
+    for tentativa in range(tentativas):
+        qrcode_data = asaas.obter_qrcode_pix(payment_id)
+
+        if qrcode_data:
+            return {
+                "payload": qrcode_data.get("payload", ""),
+                "encodedImage": qrcode_data.get("encodedImage", ""),
+                "expirationDate": qrcode_data.get("expirationDate", ""),
+            }
+
+        if tentativa < tentativas - 1:
+            time.sleep(espera)
+
+    return None
+
+
 def contexto_agendamento_publico(
     aulas_com_status,
     configuracao,
     erro=None,
+    valores=None,
 ):
     contexto = {
         "aulas_com_status": aulas_com_status,
         "configuracao": configuracao,
         "hoje": date.today(),
+        "valores": valores or {},
     }
 
     if erro:
@@ -182,8 +291,21 @@ def agendar(request):
     aulas_com_status = obter_aulas_com_status(configuracao)
 
     if request.method == "POST":
-        aula_id = numero_ou_none(request.POST.get("aula"))
-        data_str = request.POST.get("data")
+        valores = valores_do_formulario(request.POST)
+        aula_id = numero_ou_none(valores["aula"])
+        data_str = valores["data"]
+
+        def formulario_com_erro(mensagem):
+            return render(
+                request,
+                "agenda/agendar.html",
+                contexto_agendamento_publico(
+                    aulas_com_status,
+                    configuracao,
+                    mensagem,
+                    valores,
+                ),
+            )
 
         aula = Turma.objects.filter(
             id=aula_id,
@@ -192,14 +314,8 @@ def agendar(request):
         ).first()
 
         if not aula:
-            return render(
-                request,
-                "agenda/agendar.html",
-                contexto_agendamento_publico(
-                    aulas_com_status,
-                    configuracao,
-                    "Selecione uma aula válida.",
-                ),
+            return formulario_com_erro(
+                "Selecione uma aula válida. Toque na lista de aulas e escolha a turma."
             )
 
         data_escolhida, erro_data = validar_data_da_aula(
@@ -208,48 +324,60 @@ def agendar(request):
         )
 
         if erro_data:
-            return render(
-                request,
-                "agenda/agendar.html",
-                contexto_agendamento_publico(
-                    aulas_com_status,
-                    configuracao,
-                    erro_data,
-                ),
-            )
+            return formulario_com_erro(erro_data)
+
+        dados_pessoais, erro_dados = validar_dados_pessoais(valores)
+
+        if erro_dados:
+            return formulario_com_erro(erro_dados)
+
+        gratuita = configuracao.turma_e_gratuita(aula)
+        existente = agendamento_ja_feito(
+            dados_pessoais,
+            aula,
+            data_escolhida,
+        )
+
+        if existente:
+            if existente.status_pagamento in ("gratuito", "pago"):
+                criar_evento_se_necessario(existente)
+
+                return redirect(
+                    "confirmacao",
+                    agendamento_id=existente.id,
+                )
+
+            if not gratuita:
+                # Mesmo pedido enviado de novo: segue para o PIX que já existe.
+                if not existente.asaas_payment_id:
+                    existente.nome_responsavel = (
+                        dados_pessoais["nome_responsavel"]
+                    )
+                    existente.telefone = dados_pessoais["telefone"]
+                    existente.idade_aluna = dados_pessoais["idade_aluna"]
+                    existente.valor = configuracao.valor_aula_experimental
+                    existente.save(
+                        update_fields=[
+                            "nome_responsavel",
+                            "telefone",
+                            "idade_aluna",
+                            "valor",
+                        ]
+                    )
+
+                return redirect(
+                    "agendamento_pagamento",
+                    agendamento_id=existente.id,
+                )
 
         dados_comuns = {
-            "nome_responsavel": request.POST.get(
-                "nome_responsavel",
-                "",
-            ).strip(),
-
-            "nome_aluna": request.POST.get(
-                "nome_aluna",
-                "",
-            ).strip(),
-
-            "idade_aluna": request.POST.get(
-                "idade_aluna",
-                0,
-            ),
-
-            "email": request.POST.get(
-                "email",
-                "",
-            ).strip(),
-
-            "telefone": request.POST.get(
-                "telefone",
-                "",
-            ).strip(),
-
+            **dados_pessoais,
             "data": data_escolhida,
             "horario": aula.horario,
             "aula": aula,
         }
 
-        if configuracao.turma_e_gratuita(aula):
+        if gratuita:
             agendamento = Agendamento.objects.create(
                 **dados_comuns,
                 status_pagamento="gratuito",
@@ -414,6 +542,22 @@ def agendar_aluna(request):
             idade_aluna = aluna.idade or 0
             aluna_vinculada = aluna
 
+        # Clique duplo ou envio repetido: reaproveita o agendamento que já existe.
+        ja_existe = Agendamento.objects.filter(
+            aula=aula,
+            data=data_escolhida,
+            nome_aluna__iexact=nome_aluna,
+            email__iexact=request.user.email,
+        ).order_by("-id").first()
+
+        if ja_existe:
+            criar_evento_se_necessario(ja_existe)
+
+            return redirect(
+                "confirmacao",
+                agendamento_id=ja_existe.id,
+            )
+
         agendamento = Agendamento.objects.create(
             nome_responsavel=nome_responsavel_logado,
             nome_aluna=nome_aluna,
@@ -514,27 +658,9 @@ def agendamento_pagamento(request, agendamento_id):
                     "PENDING",
                     "OVERDUE",
                 ):
-                    qrcode_data = asaas.obter_qrcode_pix(
-                        agendamento.asaas_payment_id
-                    )
-
-                    pix_data = (
-                        {
-                            "payload": qrcode_data.get(
-                                "payload",
-                                "",
-                            ),
-                            "encodedImage": qrcode_data.get(
-                                "encodedImage",
-                                "",
-                            ),
-                            "expirationDate": qrcode_data.get(
-                                "expirationDate",
-                                "",
-                            ),
-                        }
-                        if qrcode_data
-                        else None
+                    pix_data = montar_pix_data(
+                        asaas,
+                        agendamento.asaas_payment_id,
                     )
 
                     return render(
@@ -602,27 +728,9 @@ def agendamento_pagamento(request, agendamento_id):
                     agendamento_id=agendamento.id,
                 )
 
-            qrcode_data = asaas.obter_qrcode_pix(
-                resultado["id"]
-            )
-
-            pix_data = (
-                {
-                    "payload": qrcode_data.get(
-                        "payload",
-                        "",
-                    ),
-                    "encodedImage": qrcode_data.get(
-                        "encodedImage",
-                        "",
-                    ),
-                    "expirationDate": qrcode_data.get(
-                        "expirationDate",
-                        "",
-                    ),
-                }
-                if qrcode_data
-                else None
+            pix_data = montar_pix_data(
+                asaas,
+                resultado["id"],
             )
 
             return render(

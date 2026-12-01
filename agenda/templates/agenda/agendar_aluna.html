@@ -66,7 +66,7 @@
                 </div>
 
                 <div>
-                    <button type="submit"
+                    <button type="submit" id="botao-agendar-aluna"
                             style="background: var(--cor-principal, #b07a84); color: white; padding: 0.75rem 2rem; border: none; border-radius: 5px; font-size: 1rem; cursor: pointer;">
                         Agendar Aula Gratuita
                     </button>
@@ -78,6 +78,26 @@
 
             </div>
         </form>
+
+        <script>
+        // Evita o clique duplo, que criaria o mesmo agendamento duas vezes.
+        (function () {
+            var botao = document.getElementById('botao-agendar-aluna');
+            var form = botao.closest('form');
+            form.addEventListener('submit', function () {
+                if (form.checkValidity()) {
+                    botao.disabled = true;
+                    botao.style.opacity = '0.6';
+                    botao.textContent = 'Enviando...';
+                }
+            });
+            window.addEventListener('pageshow', function () {
+                botao.disabled = false;
+                botao.style.opacity = '';
+                botao.textContent = 'Agendar Aula Gratuita';
+            });
+        })();
+        </script>
 
     </div>
 

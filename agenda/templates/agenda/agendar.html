@@ -4,6 +4,12 @@
 {% block title %}Agendar Aula Experimental - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
+<style>
+    /* Celular: nome e idade/telefone um embaixo do outro, sem rolagem lateral */
+    @media (max-width: 560px) {
+        .ag-duas-colunas { grid-template-columns: 1fr !important; }
+    }
+</style>
 <div style="max-width: 800px; margin: 2rem auto; padding: 0 1rem;">
 
     <div style="
@@ -103,7 +109,7 @@
             <div style="display: grid; gap: 1.5rem;">
 
                 <!-- Nome do responsável e nome da aluna -->
-                <div style="
+                <div class="ag-duas-colunas" style="
                     display: grid;
                     grid-template-columns: 1fr 1fr;
                     gap: 1rem;
@@ -122,6 +128,9 @@
                             type="text"
                             name="nome_responsavel"
                             required
+                            maxlength="100"
+                            autocomplete="name"
+                            value="{{ valores.nome_responsavel }}"
                             style="
                                 width: 100%;
                                 padding: 0.75rem;
@@ -146,6 +155,8 @@
                             type="text"
                             name="nome_aluna"
                             required
+                            maxlength="100"
+                            value="{{ valores.nome_aluna }}"
                             style="
                                 width: 100%;
                                 padding: 0.75rem;
@@ -158,7 +169,7 @@
                 </div>
 
                 <!-- Idade e telefone -->
-                <div style="
+                <div class="ag-duas-colunas" style="
                     display: grid;
                     grid-template-columns: 1fr 1fr;
                     gap: 1rem;
@@ -177,6 +188,11 @@
                             type="number"
                             name="idade_aluna"
                             required
+                            inputmode="numeric"
+                            min="0"
+                            max="120"
+                            step="1"
+                            value="{{ valores.idade_aluna }}"
                             style="
                                 width: 100%;
                                 padding: 0.75rem;
@@ -201,6 +217,10 @@
                             type="text"
                             name="telefone"
                             required
+                            inputmode="tel"
+                            maxlength="20"
+                            autocomplete="tel"
+                            value="{{ valores.telefone }}"
                             placeholder="(11) 99999-9999"
                             style="
                                 width: 100%;
@@ -228,6 +248,8 @@
                         type="email"
                         name="email"
                         required
+                        autocomplete="email"
+                        value="{{ valores.email }}"
                         style="
                             width: 100%;
                             padding: 0.75rem;
@@ -306,6 +328,7 @@
                                 <div
                                     class="select-option"
                                     data-value="{{ item.turma.id }}"
+                                    data-dia="{{ item.turma.dia_semana }}"
                                     data-gratuita="{{ item.gratuita|yesno:'1,0' }}"
                                     data-text="{{ item.turma.nome }}{% if item.turma.dia_semana %} — {{ item.turma.get_dia_semana_display }}{% endif %}{% if item.turma.horario %} — {{ item.turma.horario }}{% endif %}{% if item.turma.faixa_etaria %} — {{ item.turma.faixa_etaria }}{% endif %}{% if item.gratuita %} (Gratuita){% else %} (R$ {{ configuracao.valor_aula_experimental|floatformat:2 }}){% endif %}"
                                     style="
@@ -402,7 +425,7 @@
                         type="hidden"
                         name="aula"
                         id="aula-selecionada"
-                        required
+                        value="{{ valores.aula }}"
                     >
                 </div>
 
@@ -431,8 +454,10 @@
                     <input
                         type="date"
                         name="data"
+                        id="data-aula"
                         required
-                        min="{{ hoje }}"
+                        min="{{ hoje|date:'Y-m-d' }}"
+                        value="{{ valores.data }}"
                         style="
                             width: 100%;
                             padding: 0.75rem;
@@ -447,6 +472,7 @@
                 <div>
                     <button
                         type="submit"
+                        id="botao-agendar"
                         style="
                             background: var(--cor-principal, #b07a84);
                             color: white;
@@ -566,6 +592,91 @@ document.addEventListener('click', (event) => {
         arrow.style.transform = 'rotate(0deg)';
     }
 });
+
+/* ---- Ajudas do formulário: data x turma, clique duplo, dados mantidos ---- */
+const DIAS_JS = {
+    'Domingo': 0, 'Segunda': 1, 'Terça': 2, 'Quarta': 3,
+    'Quinta': 4, 'Sexta': 5, 'Sábado': 6
+};
+const campoData = document.getElementById('data-aula');
+const formulario = document.getElementById('form-agendamento');
+const botaoAgendar = document.getElementById('botao-agendar');
+
+function turmaEscolhida() {
+    return Array.from(options).find(
+        item => item.dataset.value === hiddenInput.value
+    );
+}
+
+function conferirDataComTurma() {
+    campoData.setCustomValidity('');
+
+    const turma = turmaEscolhida();
+
+    if (!turma || !campoData.value) {
+        return;
+    }
+
+    const esperado = DIAS_JS[turma.dataset.dia];
+    const partes = campoData.value.split('-');
+    const escolhido = new Date(
+        Number(partes[0]), Number(partes[1]) - 1, Number(partes[2])
+    ).getDay();
+
+    if (esperado !== undefined && escolhido !== esperado) {
+        campoData.setCustomValidity(
+            'Esta turma é de ' + turma.dataset.dia.toLowerCase()
+            + '. Escolha uma data que caia nesse dia da semana.'
+        );
+    }
+}
+
+options.forEach(option => {
+    option.addEventListener('click', conferirDataComTurma);
+});
+
+campoData.addEventListener('change', () => {
+    conferirDataComTurma();
+    campoData.reportValidity();
+});
+
+formulario.addEventListener('submit', (evento) => {
+    if (!hiddenInput.value) {
+        evento.preventDefault();
+        trigger.scrollIntoView({behavior: 'smooth', block: 'center'});
+        dropdown.style.display = 'block';
+        selectedText.textContent = 'Escolha a turma para continuar';
+        selectedText.style.color = '#b03a3a';
+        return;
+    }
+
+    conferirDataComTurma();
+
+    if (!formulario.checkValidity()) {
+        return;
+    }
+
+    // Evita o clique duplo: o segundo envio criaria outro agendamento.
+    botaoAgendar.disabled = true;
+    botaoAgendar.style.opacity = '0.6';
+    botaoAgendar.textContent = 'Enviando...';
+});
+
+// Voltar pelo navegador não pode deixar o botão travado.
+window.addEventListener('pageshow', () => {
+    botaoAgendar.disabled = false;
+    botaoAgendar.style.opacity = '';
+    botaoAgendar.textContent = 'Agendar Aula';
+});
+
+// Depois de um erro, a turma escolhida volta marcada.
+if (hiddenInput.value) {
+    const anterior = turmaEscolhida();
+
+    if (anterior) {
+        anterior.click();
+    }
+}
 </script>
 
 {% endblock %}
