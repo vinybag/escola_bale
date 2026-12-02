@@ -84,6 +84,14 @@
         justify-content: flex-end;
     }
 
+    /* Botão nunca parte a palavra nem quebra o texto: se não couber na linha,
+       o botão inteiro desce para a linha de baixo. */
+    .esp-actions a {
+        white-space: nowrap;
+        overflow-wrap: normal;
+        word-break: normal;
+    }
+
     .status-pill {
         display: inline-flex;
         align-items: center;
@@ -149,7 +157,8 @@
         }
 
         .esp-actions a {
-            flex: 1;
+            flex: 1 1 auto;
+            justify-content: center;
             text-align: center;
         }
 
@@ -209,7 +218,17 @@
 
                     <a href="{% url 'admin_dashboard:espetaculo_ingressos_vendidos' esp.pk %}"
                        style="display: inline-flex; align-items: center; padding: 0.6rem 1rem; background: #eaf6ea; color: #206a38; border: 1px solid #cfe7d4; border-radius: 8px; text-decoration: none; font-size: 0.88rem; font-weight: 700;">
-                        Ingressos vendidos
+                        Ingressos Vendidos
+                    </a>
+
+                    <a href="{% url 'admin_dashboard:espetaculo_elenco' esp.pk %}"
+                       style="display: inline-flex; align-items: center; padding: 0.6rem 1rem; background: #efe7f5; color: #6b2d8f; border: 1px solid #dccbea; border-radius: 8px; text-decoration: none; font-size: 0.88rem; font-weight: 700;">
+                        Elenco
+                    </a>
+
+                    <a href="{% url 'admin_dashboard:espetaculo_inscricoes_audicao' esp.pk %}"
+                       style="display: inline-flex; align-items: center; padding: 0.6rem 1rem; background: #fff4e0; color: #9a5b00; border: 1px solid #f1dcb4; border-radius: 8px; text-decoration: none; font-size: 0.88rem; font-weight: 700;">
+                        Inscrições Audição
                     </a>
 
                     <a href="{% url 'admin_dashboard:espetaculo_participacoes' esp.pk %}"

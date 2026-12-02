@@ -2682,48 +2682,97 @@ def turma_detalhes(request, pk):
     
     return render(request, 'admin_dashboard/turmas/detalhes.html', context)
 
+def _url_inscricoes_do_espetaculo(espetaculo_id):
+    if not espetaculo_id:
+        return reverse('admin_dashboard:espetaculos_list')
+
+    return reverse('admin_dashboard:espetaculo_inscricoes_audicao', args=[espetaculo_id])
+
+
+def _url_elenco_do_espetaculo(espetaculo_id):
+    if not espetaculo_id:
+        return reverse('admin_dashboard:espetaculos_list')
+
+    return reverse('admin_dashboard:espetaculo_elenco', args=[espetaculo_id])
+
+
 @login_required
 def inscricoes_audicao_list(request):
-    """Lista de inscrições para audição com filtro por personagem"""
+    """
+    Endereço antigo (menu lateral). As inscrições agora ficam dentro de cada
+    espetáculo; quem chegar aqui por um favorito é levado ao espetáculo mais recente.
+    """
+    if not request.user.is_staff:
+        return redirect('home')
+
+    espetaculo = Espetaculo.objects.order_by('-id').first()
+
+    return redirect(_url_inscricoes_do_espetaculo(espetaculo.pk if espetaculo else None))
+
+
+@login_required
+def espetaculo_inscricoes_audicao(request, pk):
+    """Inscrições para audição de UM espetáculo, com filtro por personagem."""
     if not request.user.is_staff:
         return redirect('home')
 
     from espetaculo.models import InscricaoAudicao
 
-    inscricoes = InscricaoAudicao.objects.all().order_by('-data_inscricao')
+    espetaculo = get_object_or_404(Espetaculo, pk=pk)
+
+    inscricoes = InscricaoAudicao.objects.filter(espetaculo=espetaculo)
+
+    # Inscrições antigas, de antes de existir o vínculo com o espetáculo,
+    # aparecem no espetáculo mais recente para não se perderem.
+    ultimo = Espetaculo.objects.order_by('-id').first()
+
+    if ultimo and ultimo.pk == espetaculo.pk:
+        inscricoes = InscricaoAudicao.objects.filter(
+            Q(espetaculo=espetaculo) | Q(espetaculo__isnull=True)
+        )
+
+    inscricoes = inscricoes.order_by('-data_inscricao')
 
     personagem_filtro = request.GET.get('personagem', '').strip()
     if personagem_filtro:
         inscricoes = inscricoes.filter(personagens__icontains=personagem_filtro)
 
     context = {
+        'espetaculo': espetaculo,
         'inscricoes': inscricoes,
         'personagem_filtro': personagem_filtro,
         'total_inscricoes': inscricoes.count(),
     }
     return render(request, 'admin_dashboard/espetaculos/inscricoes.html', context)
 
+
 @login_required
 def inscricao_audicao_excluir(request, pk):
     """Excluir inscrição para audição"""
     if not request.user.is_staff:
         return redirect('home')
-    
+
+    espetaculo_id = None
+
     if request.method == 'POST':
         try:
             from espetaculo.models import InscricaoAudicao
             from django.contrib import messages
-            
+
             inscricao = InscricaoAudicao.objects.get(pk=pk)
             nome = inscricao.nome_completo
+            espetaculo_id = inscricao.espetaculo_id
             inscricao.delete()
-            
+
             messages.success(request, f'Inscrição de {nome} excluída com sucesso!')
-            
+
         except Exception as e:
             from django.contrib import messages
             messages.error(request, f'Erro ao excluir inscrição: {e}')
-    
+
+    if espetaculo_id:
+        return redirect(_url_inscricoes_do_espetaculo(espetaculo_id))
+
     return redirect('admin_dashboard:inscricoes_audicao')
 
 from datetime import date
@@ -3541,7 +3590,12 @@ def ficha_audicao(request, pk):
     import ast
     
     inscricao = get_object_or_404(InscricaoAudicao, pk=pk)
-    
+    voltar_url = (
+        _url_inscricoes_do_espetaculo(inscricao.espetaculo_id)
+        if inscricao.espetaculo_id
+        else reverse('admin_dashboard:inscricoes_audicao')
+    )
+
     # Converte a lista de personagens corretamente
     try:
         personagens_lista = ast.literal_eval(inscricao.personagens)
@@ -3599,13 +3653,14 @@ def ficha_audicao(request, pk):
             aval.save()
         
         messages.success(request, 'Avaliação salva com sucesso!')
-        return redirect('admin_dashboard:inscricoes_audicao')
+        return redirect(voltar_url)
     
     context = {
         'inscricao': inscricao,
         'avaliacoes': avaliacoes,
         'personagens_lista': personagens_legiveis,
         'nivel_opcoes': AvaliacaoAudicao.NIVEL_OPCOES,
+        'voltar_url': voltar_url,
     }
     return render(request, 'admin_dashboard/espetaculos/ficha.html', context)
 
@@ -7460,29 +7515,42 @@ def configuracoes_aparencia(request):
 
 @login_required
 def personagens_list(request):
-    """Lista os espetáculos com personagens, e o elenco (vagas preenchidas/vazias) de cada um."""
+    """
+    Endereço antigo (menu lateral). O elenco agora fica dentro de cada espetáculo;
+    quem chegar aqui é levado ao espetáculo pedido (?espetaculo=) ou ao mais recente.
+    """
+    if not request.user.is_staff:
+        return redirect('home')
+
+    espetaculo = None
+    espetaculo_id = request.GET.get('espetaculo')
+
+    if espetaculo_id and str(espetaculo_id).isdigit():
+        espetaculo = Espetaculo.objects.filter(pk=espetaculo_id).first()
+
+    if not espetaculo:
+        espetaculo = Espetaculo.objects.order_by('-id').first()
+
+    return redirect(_url_elenco_do_espetaculo(espetaculo.pk if espetaculo else None))
+
+
+@login_required
+def espetaculo_elenco(request, pk):
+    """Personagens e elenco (vagas preenchidas/vazias) de UM espetáculo."""
     if not request.user.is_staff:
         return redirect('home')
 
     from espetaculo.models import Personagem
+    from usuarios.models import Turma
 
-    espetaculo_id = request.GET.get('espetaculo')
-    espetaculos = Espetaculo.objects.all().order_by('-id')
-
-    espetaculo_selecionado = None
-    if espetaculo_id:
-        espetaculo_selecionado = Espetaculo.objects.filter(pk=espetaculo_id).first()
-    if not espetaculo_selecionado:
-        espetaculo_selecionado = espetaculos.first()
+    espetaculo = get_object_or_404(Espetaculo, pk=pk)
 
     personagens = Personagem.objects.filter(
-        espetaculo=espetaculo_selecionado
-    ).prefetch_related('elenco__aluna') if espetaculo_selecionado else Personagem.objects.none()
+        espetaculo=espetaculo
+    ).prefetch_related('elenco__aluna')
 
-    from usuarios.models import Turma
     context = {
-        'espetaculos': espetaculos,
-        'espetaculo_selecionado': espetaculo_selecionado,
+        'espetaculo_selecionado': espetaculo,
         'personagens': personagens,
         'turmas': Turma.objects.filter(ativa=True).order_by('nome'),
     }
@@ -7503,7 +7571,7 @@ def personagem_criar(request):
 
         if not espetaculo_id or not nome:
             messages.error(request, 'Preencha o espetáculo e o nome do personagem.')
-            return redirect('admin_dashboard:personagens_list')
+            return redirect(_url_elenco_do_espetaculo(espetaculo_id))
 
         try:
             Personagem.objects.create(
@@ -7515,7 +7583,7 @@ def personagem_criar(request):
         except IntegrityError:
             messages.error(request, f'Já existe um personagem chamado "{nome}" nesse espetáculo.')
 
-    return redirect(f"{reverse('admin_dashboard:personagens_list')}?espetaculo={request.POST.get('espetaculo')}")
+    return redirect(_url_elenco_do_espetaculo(request.POST.get('espetaculo')))
 
 
 @login_required
@@ -7530,7 +7598,7 @@ def personagem_excluir(request, pk):
     nome = personagem.nome
     personagem.delete()
     messages.success(request, f'Personagem "{nome}" excluído.')
-    return redirect(f"{reverse('admin_dashboard:personagens_list')}?espetaculo={espetaculo_id}")
+    return redirect(_url_elenco_do_espetaculo(espetaculo_id))
 
 
 @login_required
@@ -7548,16 +7616,16 @@ def elenco_atribuir(request, personagem_id):
 
     if not aluna_id:
         messages.error(request, 'Selecione uma aluna/aluno.')
-        return redirect(f"{reverse('admin_dashboard:personagens_list')}?espetaculo={personagem.espetaculo_id}")
+        return redirect(_url_elenco_do_espetaculo(personagem.espetaculo_id))
 
     if personagem.vagas_disponiveis <= 0:
         messages.error(request, f'"{personagem.nome}" já tem todas as vagas preenchidas.')
-        return redirect(f"{reverse('admin_dashboard:personagens_list')}?espetaculo={personagem.espetaculo_id}")
+        return redirect(_url_elenco_do_espetaculo(personagem.espetaculo_id))
 
     aluna = get_object_or_404(Aluna, pk=aluna_id)
     ElencoPersonagem.objects.get_or_create(personagem=personagem, aluna=aluna)
     messages.success(request, f'{aluna.nome} foi escalada(o) para "{personagem.nome}"!')
-    return redirect(f"{reverse('admin_dashboard:personagens_list')}?espetaculo={personagem.espetaculo_id}")
+    return redirect(_url_elenco_do_espetaculo(personagem.espetaculo_id))
 
 
 @login_required
@@ -7572,4 +7640,4 @@ def elenco_remover(request, pk):
     espetaculo_id = elenco.personagem.espetaculo_id
     elenco.delete()
     messages.success(request, 'Removido do elenco.')
-    return redirect(f"{reverse('admin_dashboard:personagens_list')}?espetaculo={espetaculo_id}")
+    return redirect(_url_elenco_do_espetaculo(espetaculo_id))

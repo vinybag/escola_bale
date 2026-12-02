@@ -1,7 +1,7 @@
 {% extends 'admin_dashboard/base.html' %}
 {% load espetaculo_filters %}
 
-{% block title %}Inscrições para Audição{% endblock %}
+{% block title %}Inscrições para Audição - {{ espetaculo.titulo }}{% endblock %}
 
 {% block content %}
 <style>
@@ -114,7 +114,8 @@
 
 <div class="inscricoes-list-header">
     <div>
-        <h2 style="margin: 0 0 0.35rem 0; color: #4a235f;">Inscrições para Audição</h2>
+        <a href="{% url 'admin_dashboard:espetaculos_list' %}" style="display: inline-block; margin-bottom: 0.6rem; color: #6b2d8f; font-weight: 600; text-decoration: none;">&larr; Voltar para Espetáculos</a>
+        <h2 style="margin: 0 0 0.35rem 0; color: #4a235f;">Inscrições para Audição &middot; {{ espetaculo.titulo }}</h2>
         <p style="margin: 0; color: #6f6f78;">
             {{ total_inscricoes }} inscriç{{ total_inscricoes|pluralize:"ão,ões" }}
         </p>
@@ -139,7 +140,7 @@
                     style="padding: 0.82rem 1.35rem; background: #6b2d8f; color: white; border: none; border-radius: 10px; font-weight: 700; cursor: pointer;">
                 Filtrar
             </button>
-            <a href="{% url 'admin_dashboard:inscricoes_audicao' %}"
+            <a href="{% url 'admin_dashboard:espetaculo_inscricoes_audicao' espetaculo.pk %}"
                style="padding: 0.82rem 1.35rem; background: #f3f3f3; color: #444; border: 1px solid #ddd; border-radius: 10px; text-decoration: none; font-weight: 600;">
                 Limpar
             </a>

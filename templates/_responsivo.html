@@ -22,6 +22,10 @@
     /* 2. Texto comprido (e-mail, nome, link) quebra em vez de estourar a tela. */
     main, .content { overflow-wrap: anywhere; }
 
+    /* Botões e links com cara de botão não partem a palavra no meio
+       ("Maq/uiag/ens"): quebram só entre palavras. */
+    :where(button, .btn, [class*="btn"], [class*="-btn"]) { overflow-wrap: normal; word-break: normal; }
+
     /* 3. Mídia e campos nunca passam da largura do espaço onde estão. */
     :where(img, video) { max-width: 100%; height: auto; }
     :where(svg, canvas, iframe) { max-width: 100%; }
