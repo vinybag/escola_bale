@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_whatsapp
+from . import views, views_link, views_whatsapp
 
 urlpatterns = [
     path('mensalidades/', views.mensalidades, name='mensalidades'),
@@ -9,6 +9,10 @@ urlpatterns = [
     path('sucesso/', views.pagamento_sucesso, name='pagamento_sucesso'),
     path('cancelado/', views.pagamento_cancelado, name='pagamento_cancelado'),
     
+    # Página de pagamento sem login (link assinado enviado nos avisos de mensalidade)
+    path('link/<str:token>/', views_link.pagar_por_link, name='pagar_por_link'),
+    path('link/<str:token>/status/', views_link.status_por_link, name='status_por_link'),
+
     # Webhook do Asaas (não requer autenticação)
     path('webhook/asaas/', views.webhook_asaas, name='webhook_asaas'),    
 

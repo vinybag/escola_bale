@@ -1,6 +1,8 @@
 from datetime import date, timedelta
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from pagamentos.cobranca import agrupar
+from pagamentos.link_pagamento import url_pagamento
 from pagamentos.models import Mensalidade
 from pagamentos.services_whatsapp import enviar_whatsapp_template
 
@@ -74,6 +76,27 @@ class Command(BaseCommand):
 
         self.stdout.write(f'Avisos enviados: {enviados} | Erros: {erros}')
 
+    def _disparar(self, numero, nome_template, parametros, cobranca):
+        """
+        Envia o aviso. Com WHATSAPP_AVISOS_COM_LINK ligado, usa o template "<nome>_link", que
+        leva como último parâmetro o link da página de pagamento (Pix, sem login). Se esse
+        template não existir/não for aprovado ou o link não puder ser gerado, o aviso de
+        sempre é enviado, para ninguém ficar sem aviso.
+        """
+        if settings.WHATSAPP_AVISOS_COM_LINK:
+            try:
+                link = url_pagamento(cobranca.principal)
+            except Exception:
+                link = ''
+
+            if link:
+                resultado = enviar_whatsapp_template(numero, f'{nome_template}_link', list(parametros) + [link])
+
+                if resultado[0] == 200:
+                    return resultado
+
+        return enviar_whatsapp_template(numero, nome_template, parametros)
+
     def _telefone_valido(self, mensalidade):
         responsavel = mensalidade.responsavel
 
@@ -112,7 +135,7 @@ class Command(BaseCommand):
             f'{mensalidade.valor:.2f}'.replace('.', ','),
         ]
 
-        status, _ = enviar_whatsapp_template(numero, nome_template, parametros)
+        status, _ = self._disparar(numero, nome_template, parametros, mensalidade)
 
         if status == 200:
             for item in mensalidade.itens:
@@ -146,7 +169,7 @@ class Command(BaseCommand):
             f'{mensalidade.valor_atualizado:.2f}'.replace('.', ','),
         ]
 
-        status, _ = enviar_whatsapp_template(numero, 'aviso_atraso', parametros)
+        status, _ = self._disparar(numero, 'aviso_atraso', parametros, mensalidade)
 
         if status == 200:
             for item in mensalidade.itens:

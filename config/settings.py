@@ -367,6 +367,16 @@ CSRF_TRUSTED_ORIGINS = config(
 ).split(',')
 
 
+# Endereço público do site (usado nos links enviados por WhatsApp).
+SITE_URL = config('SITE_URL', default='https://bailahcorpoecia.com').rstrip('/')
+
+# Avisos de mensalidade com o link da página de pagamento (sem login).
+# Só ligue DEPOIS de os templates "<nome>_link" estarem aprovados na Meta; enquanto
+# estiver desligado (ou se o envio do template novo falhar), vale o aviso de sempre.
+WHATSAPP_AVISOS_COM_LINK = config('WHATSAPP_AVISOS_COM_LINK', default=False, cast=bool)
+# Validade do link de pagamento, em dias.
+LINK_PAGAMENTO_VALIDADE_DIAS = config('LINK_PAGAMENTO_VALIDADE_DIAS', default=60, cast=int)
+
 # WhatsApp Business API (Meta)
 WHATSAPP_PHONE_NUMBER_ID = os.environ.get('WHATSAPP_PHONE_NUMBER_ID')
 WHATSAPP_ACCESS_TOKEN = os.environ.get('WHATSAPP_ACCESS_TOKEN')

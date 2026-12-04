@@ -1,0 +1,176 @@
+{% extends 'base_public.html' %}
+{% load genero %}
+
+{% block title %}Pagamento da Mensalidade{% endblock %}
+
+{% block content %}
+<div class="container dashboard">
+    <h1>Pagamento da Mensalidade</h1>
+
+    {% if estado == 'invalido' or estado == 'limite' %}
+        <div class="card" style="text-align: center;">
+            <h3>{% if estado == 'limite' %}Muitos acessos em pouco tempo{% else %}Este link não está mais disponível{% endif %}</h3>
+            <p>
+                {% if estado == 'limite' %}
+                    Aguarde alguns minutos e abra o link novamente.
+                {% else %}
+                    Ele pode ter vencido ou estar incompleto. Você pode pagar entrando na sua conta.
+                {% endif %}
+            </p>
+            <a href="{% url 'login' %}" class="btn btn-primary" style="margin-top: 1rem;">Entrar na minha conta</a>
+        </div>
+    {% else %}
+        <div class="card">
+            <h3>Detalhes da Mensalidade</h3>
+            {% if cobranca.varias %}
+                <p><strong>{{ cobranca.rotulo_alunas }}:</strong> {{ cobranca.nomes_alunas }}</p>
+                {% for item in cobranca.itens %}{% if item.aluna.referente_texto %}<p style="margin-left:1rem;"><small>{{ item.aluna.nome }}: mensalidade referente {{ item.aluna.referente_texto }}</small></p>{% endif %}{% endfor %}
+                <p><strong>Valor total:</strong> R$ {% if estado == 'pix' %}{{ valor }}{% else %}{{ cobranca.valor }}{% endif %}</p>
+                <p><strong>Mês:</strong> {{ cobranca.mes_referencia|date:"m/Y" }}</p>
+            {% else %}
+                <p><strong>{{ mensalidade.aluna|mf:"Aluno,Aluna" }}:</strong> {{ mensalidade.aluna.nome }}</p>
+                {% if mensalidade.aluna.referente_texto %}<p><strong>Referente:</strong> mensalidade referente {{ mensalidade.aluna.referente_texto }}</p>{% endif %}
+                <p><strong>Valor:</strong> R$ {% if estado == 'pix' %}{{ valor }}{% else %}{{ mensalidade.valor }}{% endif %}</p>
+                <p><strong>Mês:</strong> {{ mensalidade.mes_referencia|date:"m/Y" }}</p>
+            {% endif %}
+            <p><strong>Vencimento:</strong> {{ cobranca.data_vencimento|date:"d/m/Y" }}</p>
+        </div>
+
+        <!-- Selo de Ambiente Seguro -->
+        <div style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 1rem; background: #f0f9f0; border: 1px solid #c3e6cb; border-radius: 8px; margin: 1.5rem 0;">
+            <span style="font-size: 1.5rem;">🔒</span>
+            <div style="text-align: left;">
+                <strong style="color: #155724; display: block;">Pagamento 100% Seguro</strong>
+                <small style="color: #155724;">Processado pela Asaas com criptografia SSL</small>
+            </div>
+        </div>
+
+        {% if estado == 'pago' %}
+            <div class="card" style="text-align: center; padding: 2rem;">
+                <h2 style="color: #28a745; font-size: 3rem; margin: 0;">✅</h2>
+                <h3 style="color: #28a745;">Pagamento confirmado!</h3>
+                <p>
+                    {% if cobranca.varias %}A mensalidade de <strong>{{ cobranca.nomes_alunas }}</strong> já está paga.{% else %}A mensalidade de <strong>{{ mensalidade.aluna.nome }}</strong> já está paga.{% endif %}
+                    Obrigado!
+                </p>
+                {% if cobranca.data_pagamento %}<p><small>Pago em {{ cobranca.data_pagamento|date:"d/m/Y \à\s H:i" }}</small></p>{% endif %}
+            </div>
+
+        {% elif estado == 'cancelado' %}
+            <div class="card" style="text-align: center;">
+                <h3>Esta mensalidade foi cancelada</h3>
+                <p>Não há nada a pagar por este link. Em caso de dúvida, fale com a escola.</p>
+            </div>
+
+        {% elif estado == 'pix' %}
+            <div class="card" style="margin-top: 2rem; text-align: center;" id="cartao-pix">
+                <h3 style="color: #32BCAD; margin-bottom: 1.5rem;">🇧🇷 Pague com PIX</h3>
+
+                <div class="pix-info">
+                    {% if pix_data.encodedImage %}
+                        <p style="margin-bottom: 1rem;"><strong>Escaneie o QR Code abaixo:</strong></p>
+                        <div style="background: white; padding: 1rem; display: inline-block; border-radius: 10px; margin-bottom: 1rem; max-width: 100%;">
+                            <img src="data:image/png;base64,{{ pix_data.encodedImage }}" alt="QR Code PIX" style="max-width: 100%; width: 300px; height: auto;">
+                        </div>
+                    {% endif %}
+
+                    {% if pix_data.payload %}
+                        <p style="color: #666; margin-top: 1rem;">
+                            <small>{% if pix_data.encodedImage %}Ou copie{% else %}Copie{% endif %} o código PIX Copia e Cola:</small>
+                        </p>
+
+                        <div style="background: #f8f9fa; padding: 1rem; border-radius: 8px; margin: 1rem auto; word-break: break-all; max-width: 600px;">
+                            <code id="pix-code" style="font-size: 0.85rem;">{{ pix_data.payload }}</code>
+                        </div>
+
+                        <button type="button" id="botao-copiar" class="btn btn-secondary" style="margin-bottom: 1rem; white-space: nowrap;">
+                            📋 Copiar Código PIX
+                        </button>
+                        <p id="aviso-copiado" style="display: none; color: #155724; margin: 0 0 1rem 0;">
+                            Código copiado! Cole no aplicativo do seu banco.
+                        </p>
+                    {% endif %}
+
+                    {% if pix_data.expirationDate %}
+                        <p style="color: #999; font-size: 0.9rem; margin-top: 1rem;">Válido até: {{ pix_data.expirationDate }}</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div id="status-pagamento" style="margin-top: 1.5rem; padding: 1rem; background: #fff3cd; border-radius: 8px; text-align: center;">
+                <p style="margin: 0;">⏳ Aguardando pagamento...</p>
+                <p style="margin: 0.5rem 0 0 0; font-size: 0.9rem; color: #666;">
+                    Assim que o pagamento for confirmado, esta página avisa sozinha.
+                </p>
+            </div>
+
+        {% else %}
+            <div class="card" style="text-align: center;">
+                <p style="color: #dc3545;">❌ Não foi possível gerar o código PIX agora</p>
+                <p>Tente novamente em instantes ou entre na sua conta para pagar.</p>
+                <a href="" class="btn btn-primary" style="margin-top: 1rem;">Tentar Novamente</a>
+                <a href="{% url 'login' %}" class="btn btn-secondary" style="margin-top: 1rem;">Entrar na minha conta</a>
+            </div>
+        {% endif %}
+    {% endif %}
+</div>
+
+{% if estado == 'pix' %}
+<script>
+(function () {
+    var botao = document.getElementById('botao-copiar');
+    var aviso = document.getElementById('aviso-copiado');
+
+    function mostrarCopiado() {
+        if (aviso) { aviso.style.display = 'block'; }
+    }
+
+    function copiarPorSelecao() {
+        var alvo = document.getElementById('pix-code');
+        var faixa = document.createRange();
+        faixa.selectNodeContents(alvo);
+        var selecao = window.getSelection();
+        selecao.removeAllRanges();
+        selecao.addRange(faixa);
+        try { document.execCommand('copy'); mostrarCopiado(); } catch (e) {}
+        selecao.removeAllRanges();
+    }
+
+    if (botao) {
+        botao.addEventListener('click', function () {
+            var codigo = document.getElementById('pix-code').textContent.trim();
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(codigo).then(mostrarCopiado, copiarPorSelecao);
+            } else {
+                copiarPorSelecao();
+            }
+        });
+    }
+
+    var urlStatus = "{% url 'status_por_link' token %}";
+    var intervalo;
+
+    function confirmar() {
+        clearInterval(intervalo);
+        var cartao = document.getElementById('cartao-pix');
+        if (cartao) { cartao.style.display = 'none'; }
+        document.getElementById('status-pagamento').outerHTML =
+            '<div class="card" style="text-align: center; padding: 2rem;">' +
+            '<h2 style="color: #28a745; font-size: 3rem; margin: 0;">✅</h2>' +
+            '<h3 style="color: #28a745;">Pagamento confirmado!</h3>' +
+            '<p>Recebemos o seu pagamento. Obrigado!</p></div>';
+    }
+
+    function verificar() {
+        fetch(urlStatus, { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(function (dados) { if (dados.status === 'paid') { confirmar(); } })
+            .catch(function () {});
+    }
+
+    intervalo = setInterval(verificar, 5000);
+})();
+</script>
+{% endif %}
+{% endblock %}
