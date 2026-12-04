@@ -1,5 +1,5 @@
 {% extends 'admin_dashboard/base.html' %}
-{% load contratos_tags %}
+{% load contratos_tags genero %}
 
 {% block title %}{{ aluna.nome }}{% endblock %}
 
@@ -102,7 +102,7 @@
 <div class="aluna-detalhes-header">
     <div>
         <h2 style="margin: 0 0 0.35rem 0; color: #4a235f;">{{ aluna.nome }}</h2>
-        <p style="margin: 0; color: #6f6f78;">Detalhes da aluna</p>
+        <p style="margin: 0; color: #6f6f78;">Detalhes d{{ aluna|mf:"o aluno,a aluna" }}</p>
     </div>
     <div class="aluna-detalhes-actions">
         {% if aluna.tipo_aluna == 'adulto' and aluna.usuario %}
@@ -125,11 +125,11 @@
         <form method="post"
               action="{% url 'admin_dashboard:aluna_excluir' aluna.pk %}"
               style="display: inline-block; margin: 0;"
-              onsubmit="return confirm('ATENCAO: Excluir a aluna tambem excluira TODAS as mensalidades dela! Tem certeza?');">
+              onsubmit="return confirm('ATENCAO: Excluir {{ aluna|mf:'o aluno,a aluna' }} tambem excluira TODAS as mensalidades {{ aluna|mf:'dele,dela' }}! Tem certeza?');">
             {% csrf_token %}
             <button type="submit"
                     style="padding: 0.78rem 1.2rem; background: #8a6a9f; color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; white-space: nowrap;">
-                Excluir Aluna
+                Excluir {{ aluna|mf:"Aluno,Aluna" }}
             </button>
         </form>
     </div>
@@ -151,11 +151,11 @@
                 <strong style="color: #7a7280; display: block; margin-bottom: 0.35rem;">Tipo</strong>
                 {% if aluna.tipo_aluna == 'adulto' %}
                     <span style="background: #efe7f5; color: #6b2d8f; padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.875rem; display: inline-block; font-weight: 600;">
-                        Aluna adulta
+                        {{ aluna|mf:"Aluno adulto,Aluna adulta" }}
                     </span>
                 {% else %}
                     <span style="background: #f4f1f7; color: #6f627b; padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.875rem; display: inline-block; font-weight: 600;">
-                        Aluna infantil
+                        {{ aluna|mf:"Aluno infantil,Aluna infantil" }}
                     </span>
                 {% endif %}
             </div>

@@ -29,8 +29,10 @@
                         <p><strong>Mês de referência:</strong> {{ mensalidade.mes_referencia|date:"m/Y" }}</p>
                         {% if mensalidade.varias %}
                             <p><strong>Mensalidades:</strong>
-                                {% for item in mensalidade.itens %}{{ item.aluna.nome }} (R$ {{ item.valor }}){% if not forloop.last %}, {% endif %}{% endfor %}
+                                {% for item in mensalidade.itens %}{{ item.aluna.nome }} (R$ {{ item.valor }}{% if item.aluna.referente_texto %} — referente {{ item.aluna.referente_texto }}{% endif %}){% if not forloop.last %}, {% endif %}{% endfor %}
                             </p>
+                        {% elif mensalidade.referente %}
+                            <p><strong>Referente:</strong> mensalidade referente {{ mensalidade.referente }}</p>
                         {% endif %}
                         <p><strong>Valor{% if mensalidade.varias %} total{% endif %}:</strong> R$ {{ mensalidade.valor_atualizado }}</p>
                         <p><strong>Vencimento:</strong> {{ mensalidade.data_vencimento|date:"d/m/Y" }}</p>

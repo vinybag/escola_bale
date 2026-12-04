@@ -1,4 +1,5 @@
 {% extends 'admin_dashboard/base.html' %}
+{% load genero %}
 
 {% block title %}Alunas{% endblock %}
 
@@ -477,7 +478,7 @@
                 <div class="aluna-card-valor">
                     <a href="{% url 'admin_dashboard:presenca_aluna' aluna.pk %}"
                        class="aluna-faltas{% if aluna.faltas_mes %} tem-faltas{% endif %}"
-                       title="Ver o histórico de presença desta aluna">
+                       title="Ver o histórico de presença {{ aluna|mf:"deste aluno,desta aluna" }}">
                         {{ aluna.faltas_mes }} falta{{ aluna.faltas_mes|pluralize }}
                     </a>
                 </div>

@@ -13,19 +13,11 @@ próprio, nunca entram na mesma cobrança.
 from collections import OrderedDict
 from decimal import Decimal
 
+from usuarios.textos import juntar_nomes  # noqa: F401  (continua importável daqui)
+
 from .models import Mensalidade
 
 ABERTAS = ('pendente', 'atrasado')
-
-
-def juntar_nomes(nomes):
-    """['Ana'] -> 'Ana' · ['Ana', 'Bia'] -> 'Ana e Bia' · ['Ana', 'Bia', 'Cléo'] -> 'Ana, Bia e Cléo'."""
-    nomes = [n for n in nomes if n]
-
-    if len(nomes) <= 1:
-        return ''.join(nomes)
-
-    return ', '.join(nomes[:-1]) + ' e ' + nomes[-1]
 
 
 def esta_em_aberto(mensalidade):
@@ -73,8 +65,32 @@ class Cobranca:
         return juntar_nomes([m.aluna.nome for m in self.itens])
 
     @property
+    def rotulo_alunas(self):
+        """'Alunas' (padrão); 'Alunos' só quando todos os da cobrança são do gênero masculino."""
+        if self.itens and all(m.aluna.genero == 'M' for m in self.itens):
+            return 'Alunos'
+
+        return 'Alunas'
+
+    @property
+    def referente(self):
+        """Só para cobrança de uma aluna: 'à turma Ballet' · 'às turmas Ballet e Jazz' · ''."""
+        return self.principal.aluna.referente_texto
+
+    @property
     def descricao(self):
-        return f'Mensalidade {self.nomes_alunas} - {self.mes_referencia.strftime("%m/%Y")}'
+        """Texto que aparece para quem paga (tela e app do banco): quem e de qual turma."""
+        pessoas = []
+
+        for m in self.itens:
+            turmas = m.aluna.turmas_ativas
+            if turmas:
+                rotulo = 'turmas' if len(turmas) > 1 else 'turma'
+                pessoas.append(f'{m.aluna.nome} ({rotulo} {m.aluna.turmas_texto})')
+            else:
+                pessoas.append(m.aluna.nome)
+
+        return f'Mensalidade {juntar_nomes(pessoas)} - {self.mes_referencia.strftime("%m/%Y")}'
 
     @property
     def referencia_externa(self):

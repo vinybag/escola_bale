@@ -166,6 +166,33 @@ class Aluna(models.Model):
         return f"{self.nome} ({genero_texto})" if genero_texto else self.nome
 
     @property
+    def turmas_ativas(self):
+        """Turmas ativas em que está matriculada, em ordem alfabética."""
+        return sorted((t for t in self.turmas.all() if t.ativa), key=lambda t: t.nome.lower())
+
+    @property
+    def turmas_texto(self):
+        """'Ballet' · 'Ballet e Jazz' · 'Ballet, Jazz e Sapateado'."""
+        from .textos import juntar_nomes
+
+        return juntar_nomes([t.nome for t in self.turmas_ativas])
+
+    @property
+    def rotulo_turmas(self):
+        """'Turma' quando é uma só, 'Turmas' quando são várias."""
+        return 'Turmas' if len(self.turmas_ativas) > 1 else 'Turma'
+
+    @property
+    def referente_texto(self):
+        """'à turma Ballet' · 'às turmas Ballet e Jazz' · '' (sem turma)."""
+        turmas = self.turmas_ativas
+
+        if not turmas:
+            return ''
+
+        return ('às turmas ' if len(turmas) > 1 else 'à turma ') + self.turmas_texto
+
+    @property
     def idade(self):
         from datetime import date
         if not self.data_nascimento:

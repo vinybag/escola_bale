@@ -1,5 +1,5 @@
 {% extends 'admin_dashboard/base.html' %}
-{% load contratos_tags precos_tags %}
+{% load contratos_tags precos_tags genero %}
 
 {% block title %}Editar {{ aluna.nome }}{% endblock %}
 
@@ -137,7 +137,7 @@
 <div class="aluna-edit-header">
     <div>
         <h2 style="margin: 0 0 0.35rem 0; color: #4a235f;">
-            Editar Aluna
+            Editar {{ aluna|mf:"Aluno,Aluna" }}
         </h2>
         <p style="margin: 0; color: #6f6f78;">
             {{ aluna.nome }}
@@ -168,7 +168,7 @@
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
                     <div>
                         <h3 style="margin: 0 0 0.35rem 0; color: #4a235f; font-size: 1.15rem;">
-                            Edição da aluna
+                            Edição d{{ aluna|mf:"o aluno,a aluna" }}
                         </h3>
 
                         <p style="margin: 0; color: #7a7280; font-size: 0.95rem;">
@@ -186,11 +186,11 @@
                 <section class="aluna-edit-section">
                     <div style="margin-bottom: 1.25rem;">
                         <h3 style="margin: 0 0 0.35rem 0; color: #4a235f; font-size: 1rem; font-weight: 700;">
-                            Dados da Aluna
+                            Dados d{{ aluna|mf:"o Aluno,a Aluna" }}
                         </h3>
 
                         <p style="margin: 0; color: #7b7580; font-size: 0.92rem;">
-                            Informações principais da aluna e vínculo de acesso.
+                            Informações principais d{{ aluna|mf:"o aluno,a aluna" }} e vínculo de acesso.
                         </p>
                     </div>
 
@@ -248,7 +248,7 @@
                         <div style="display: flex; flex-direction: column; gap: 0.45rem;">
                             <div>
                                 <strong style="color: #4a235f;">
-                                    Tipo da aluna:
+                                    Tipo d{{ aluna|mf:"o aluno,a aluna" }}:
                                 </strong>
 
                                 {% if aluna.tipo_aluna == 'adulto' %}
@@ -274,16 +274,16 @@
                                     </div>
 
                                     <div style="color: #6f6875; font-size: 0.92rem;">
-                                        A senha dessa aluna pode ser redefinida pelo botão “Definir senha”.
+                                        A senha {{ aluna|mf:"desse aluno,dessa aluna" }} pode ser redefinida pelo botão “Definir senha”.
                                     </div>
                                 {% else %}
                                     <div style="color: #8a6a9f; font-size: 0.92rem;">
-                                        Esta aluna adulta ainda não possui um usuário vinculado.
+                                        {{ aluna|mf:"Este aluno adulto,Esta aluna adulta" }} ainda não possui um usuário vinculado.
                                     </div>
                                 {% endif %}
                             {% else %}
                                 <div style="color: #6f6875; font-size: 0.92rem;">
-                                    Para aluna infantil, o acesso é feito pela conta da responsável vinculada.
+                                    Para {{ aluna|mf:"aluno infantil,aluna infantil" }}, o acesso é feito pela conta da responsável vinculada.
                                 </div>
                             {% endif %}
                         </div>
@@ -319,7 +319,7 @@
 
                         <div>
                             <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #44384c;">
-                                Tipo da aluna
+                                Tipo d{{ aluna|mf:"o aluno,a aluna" }}
                             </label>
 
                             <select id="tipo_aluna" name="tipo_aluna" class="aluna-select">
@@ -362,7 +362,7 @@
                             {% if aluna.tipo_aluna != 'adulto' %}style="display: none;"{% endif %}
                         >
                             <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #44384c;">
-                                Usuário da aluna adulta
+                                Usuário d{{ aluna|mf:"o aluno adulto,a aluna adulta" }}
                             </label>
 
                             <select id="usuario" name="usuario" class="aluna-select">
@@ -384,7 +384,7 @@
 
                             <div style="margin-top: 1rem;">
                                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #44384c;">
-                                    Telefone da aluna — WhatsApp
+                                    Telefone d{{ aluna|mf:"o aluno,a aluna" }} — WhatsApp
                                 </label>
 
                                 <input
@@ -463,7 +463,7 @@
                             >
 
                             <span style="font-weight: 600; color: #4a235f;">
-                                Aluna ativa
+                                {{ aluna|mf:"Aluno ativo,Aluna ativa" }}
                             </span>
                         </label>
                     </div>
@@ -476,7 +476,7 @@
                         </h3>
 
                         <p style="margin: 0; color: #7b7580; font-size: 0.92rem;">
-                            Ajuste a cobrança mensal padrão da aluna.
+                            Ajuste a cobrança mensal padrão d{{ aluna|mf:"o aluno,a aluna" }}.
                         </p>
                     </div>
 

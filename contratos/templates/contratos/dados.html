@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load genero %}
 
 {% block title %}Dados para o contrato{% endblock %}
 
@@ -18,9 +19,9 @@
         </div>
 
         <div class="cf-campo">
-            <label class="cf-lab" for="data_nascimento">Data de nascimento da aluna</label>
+            <label class="cf-lab" for="data_nascimento">Data de nascimento d{{ contrato.aluna|mf:"o aluno,a aluna" }}</label>
             <input class="cf-input" id="data_nascimento" name="data_nascimento" type="date" value="{{ valores.data_nascimento }}" min="1920-01-01" max="{{ hoje }}" required>
-            <span class="cf-dica">Da aluna ({{ contrato.aluna_nome }}), e não da responsável.</span>
+            <span class="cf-dica">D{{ contrato.aluna|mf:"o aluno,a aluna" }} ({{ contrato.aluna_nome }}), e não da responsável.</span>
             {% if erros.data_nascimento %}<span class="cf-erro">{{ erros.data_nascimento }}</span>{% endif %}
         </div>
 
@@ -58,7 +59,7 @@
         <div class="cf-campo">
             <label class="cf-caixa">
                 <input type="checkbox" name="nao_autoriza_imagem" {% if valores.nao_autoriza_imagem %}checked{% endif %}>
-                <span><strong>Não autorizo</strong> o uso da imagem da aluna<br>
+                <span><strong>Não autorizo</strong> o uso da imagem d{{ contrato.aluna|mf:"o aluno,a aluna" }}<br>
                 <span style="color:#6f6f78; font-size:.88rem;">Deixe desmarcado se você autoriza o uso da imagem para divulgação da escola (cláusula de uso de imagem do contrato).</span></span>
             </label>
         </div>

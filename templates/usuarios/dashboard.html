@@ -30,8 +30,8 @@
                             {% else %}
                                 <span class="nasc-falta">data de nascimento não informada</span>
                             {% endif %}
-                            {% if aluna.turma_atual %}
-                                <br><small>Turma: {{ aluna.turma_atual }}</small>
+                            {% if aluna.turmas_texto %}
+                                <br><small>{{ aluna.rotulo_turmas }}: {{ aluna.turmas_texto }}</small>
                             {% endif %}
 
                             {% if not aluna.data_nascimento %}

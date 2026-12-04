@@ -1,4 +1,5 @@
 {% extends 'admin_dashboard/base.html' %}
+{% load genero %}
 
 {% block title %}Editar Mensalidade{% endblock %}
 
@@ -32,7 +33,7 @@
                     font-weight: 500;
                     color: #333;
                 ">
-                    Aluna
+                    {{ mensalidade.aluna|mf:"Aluno,Aluna" }}
                 </label>
 
                 <input

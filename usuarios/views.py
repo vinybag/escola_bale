@@ -79,7 +79,7 @@ def dashboard(request):
     alunas = Aluna.objects.filter(
         Q(responsavel=request.user) | Q(usuario=request.user),
         ativa=True,
-    )
+    ).prefetch_related('turmas')
     return render(request, 'usuarios/dashboard.html', {
         'alunas': alunas,
         'hoje': timezone.localdate().isoformat(),
