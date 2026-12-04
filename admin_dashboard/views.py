@@ -964,7 +964,7 @@ def aluna_definir_senha(request, pk):
         return redirect('admin_dashboard:alunas_list')
 
     if not aluna.usuario:
-        messages.error(request, 'Esta aluna adulta ainda não possui um usuário vinculado.')
+        messages.error(request, ('Este aluno adulto ainda não possui um usuário vinculado.' if aluna.genero == 'M' else 'Esta aluna adulta ainda não possui um usuário vinculado.'))
         return redirect('admin_dashboard:alunas_list')
 
     if request.method == 'POST':

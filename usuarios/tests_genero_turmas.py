@@ -208,3 +208,52 @@ class TelasDoAdminTests(TestCase):
 
         self.assertContains(resposta, '+ Nova Aluna')
         self.assertContains(resposta, 'presença deste aluno')
+
+
+@override_settings(STORAGES=STORAGES)
+class CardsEStatusPeloGeneroTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user('adm', 'a@x.com', 'senha-forte-123', is_staff=True)
+        self.client.force_login(self.admin)
+        self.davi = Aluna.objects.create(nome='Guilherme Waterman', genero='M')
+        self.ana = Aluna.objects.create(nome='Ana Souza', genero='F')
+
+    def lista(self):
+        return self.client.get(reverse('admin_dashboard:alunas_list')).content.decode()
+
+    def test_card_do_aluno_fica_no_masculino(self):
+        pagina = self.lista()
+
+        self.assertIn('>Aluno infantil</div>', pagina)
+        self.assertIn('>Aluna infantil</div>', pagina)  # a Ana continua no feminino
+        self.assertIn('class="aluna-card-status ativa">Ativo</span>', pagina)
+        self.assertIn('class="aluna-card-status ativa">Ativa</span>', pagina)
+
+    def test_aluno_adulto_e_inativo(self):
+        self.davi.tipo_aluna = 'adulto'
+        self.davi.ativa = False
+        self.davi.save()
+
+        pagina = self.lista()
+
+        self.assertIn('>Aluno adulto</div>', pagina)
+        self.assertIn('class="aluna-card-status inativa">Inativo</span>', pagina)
+        self.assertNotIn('>Inativa</span>', pagina)
+
+    def test_status_nos_detalhes_e_na_turma(self):
+        detalhes = self.client.get(reverse('admin_dashboard:aluna_detalhes', args=[self.davi.pk]))
+        self.assertContains(detalhes, 'Ativo')
+
+        turma_ = turma('Judô')
+        self.davi.turmas.add(turma_)
+        self.ana.turmas.add(turma_)
+        pagina = self.client.get(reverse('admin_dashboard:turma_detalhes', args=[turma_.pk])).content.decode()
+
+        self.assertIn('Ativo', pagina)
+        self.assertIn('Ativa', pagina)
+
+    def test_criar_mensalidade_leva_o_genero_para_o_aviso(self):
+        pagina = self.client.get(reverse('admin_dashboard:mensalidade_criar')).content.decode()
+
+        self.assertIn('data-genero="M"', pagina)
+        self.assertIn('data-genero="F"', pagina)

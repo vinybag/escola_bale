@@ -1,4 +1,5 @@
 {% extends 'admin_dashboard/base_professor.html' %}
+{% load genero %}
 
 {% block title %}Turma - {{ turma.nome }}{% endblock %}
 
@@ -229,7 +230,7 @@
                                         font-weight: 700;
                                         font-size: 0.85rem;
                                     ">
-                                        Ativa
+                                        {{ aluna|mf:"Ativo,Ativa" }}
                                     </span>
                                 {% else %}
                                     <span style="
@@ -242,7 +243,7 @@
                                         font-weight: 700;
                                         font-size: 0.85rem;
                                     ">
-                                        Inativa
+                                        {{ aluna|mf:"Inativo,Inativa" }}
                                     </span>
                                 {% endif %}
                             </td>

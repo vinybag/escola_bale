@@ -235,11 +235,11 @@
                 <strong style="color: #7a7280; display: block; margin-bottom: 0.35rem;">Status</strong>
                 {% if aluna.ativa %}
                     <span style="background: #efe7f5; color: #6b2d8f; padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.875rem; display: inline-block; font-weight: 600;">
-                        Ativa
+                        {{ aluna|mf:"Ativo,Ativa" }}
                     </span>
                 {% else %}
                     <span style="background: #f3edf7; color: #8a6a9f; padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.875rem; display: inline-block; font-weight: 600;">
-                        Inativa
+                        {{ aluna|mf:"Inativo,Inativa" }}
                     </span>
                 {% endif %}
             </div>

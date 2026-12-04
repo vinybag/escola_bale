@@ -394,16 +394,16 @@
             <div class="aluna-card-titulo">
                 <h3 class="aluna-card-nome">{{ aluna.nome }}</h3>
                 {% if aluna.tipo_aluna == 'adulto' %}
-                    <div class="aluna-card-tipo adulto">Aluna adulta</div>
+                    <div class="aluna-card-tipo adulto">{{ aluna|mf:"Aluno adulto,Aluna adulta" }}</div>
                 {% else %}
-                    <div class="aluna-card-tipo infantil">Aluna infantil</div>
+                    <div class="aluna-card-tipo infantil">{{ aluna|mf:"Aluno infantil,Aluna infantil" }}</div>
                 {% endif %}
             </div>
 
             {% if aluna.ativa %}
-                <span class="aluna-card-status ativa">Ativa</span>
+                <span class="aluna-card-status ativa">{{ aluna|mf:"Ativo,Ativa" }}</span>
             {% else %}
-                <span class="aluna-card-status inativa">Inativa</span>
+                <span class="aluna-card-status inativa">{{ aluna|mf:"Inativo,Inativa" }}</span>
             {% endif %}
         </div>
 
@@ -465,9 +465,9 @@
                 <div class="aluna-card-label">Status</div>
                 <div class="aluna-card-valor">
                     {% if aluna.ativa %}
-                        Ativa
+                        {{ aluna|mf:"Ativo,Ativa" }}
                     {% else %}
-                        Inativa
+                        {{ aluna|mf:"Inativo,Inativa" }}
                     {% endif %}
                 </div>
             </div>

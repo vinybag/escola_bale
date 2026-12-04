@@ -266,6 +266,7 @@
                                         {% if form_data.aluna == aluna.id|stringformat:"s" %}selected{% endif %}
                                         data-nome="{{ aluna.nome }}"
                                         data-tipo="{{ aluna.tipo_aluna }}"
+                                        data-genero="{{ aluna.genero|default:'' }}"
                                         data-responsavel="{% if aluna.responsavel %}{{ aluna.responsavel.get_full_name|default:aluna.responsavel.username }}{% endif %}"
                                         data-usuario="{% if aluna.usuario %}{{ aluna.usuario.get_full_name|default:aluna.usuario.username }}{% endif %}"
                                         data-tem-responsavel="{% if aluna.responsavel %}true{% else %}false{% endif %}"
@@ -430,6 +431,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const nome = selected.dataset.nome || '—';
         const tipo = selected.dataset.tipo || '';
+        const masculino = selected.dataset.genero === 'M';
+        const alunoInfantil = masculino ? 'Aluno infantil' : 'Aluna infantil';
+        const alunoAdulto = masculino ? 'Aluno adulto' : 'Aluna adulta';
+        const proprioDaPessoa = masculino ? 'do próprio aluno' : 'da própria aluna';
         const responsavel = selected.dataset.responsavel || 'Não informado';
         const usuario = selected.dataset.usuario || 'Não informado';
         const temResponsavel = selected.dataset.temResponsavel === 'true';
@@ -444,19 +449,19 @@ document.addEventListener('DOMContentLoaded', function () {
         limparAlertas();
 
         if (tipo === 'infantil' && !temResponsavel) {
-            dangerBox.textContent = 'Aluna infantil sem responsável vinculado. Cadastre ou vincule um responsável antes de criar a mensalidade.';
+            dangerBox.textContent = alunoInfantil + ' sem responsável vinculado. Cadastre ou vincule um responsável antes de criar a mensalidade.';
             dangerBox.classList.add('is-visible');
             return;
         }
 
         if (tipo === 'adulto' && !temResponsavel && !temUsuario) {
-            dangerBox.textContent = 'Aluna adulta sem usuário próprio e sem responsável vinculado. O sistema pode bloquear a criação da mensalidade.';
+            dangerBox.textContent = alunoAdulto + ' sem usuário próprio e sem responsável vinculado. O sistema pode bloquear a criação da mensalidade.';
             dangerBox.classList.add('is-visible');
             return;
         }
 
         if (tipo === 'adulto' && !temResponsavel && temUsuario) {
-            warningBox.textContent = 'Aluna adulta com login próprio. Nesse caso, o sistema pode usar o usuário da própria aluna como responsável financeiro.';
+            warningBox.textContent = alunoAdulto + ' com login próprio. Nesse caso, o sistema pode usar o usuário ' + proprioDaPessoa + ' como responsável financeiro.';
             warningBox.classList.add('is-visible');
             return;
         }
