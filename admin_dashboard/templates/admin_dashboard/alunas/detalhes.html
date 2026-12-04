@@ -149,13 +149,17 @@
 
             <div>
                 <strong style="color: #7a7280; display: block; margin-bottom: 0.35rem;">Tipo</strong>
-                {% if aluna.tipo_aluna == 'adulto' %}
+                {% if aluna.faixa_etaria == 'adulto' %}
                     <span style="background: #efe7f5; color: #6b2d8f; padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.875rem; display: inline-block; font-weight: 600;">
-                        {{ aluna|mf:"Aluno adulto,Aluna adulta" }}
+                        {{ aluna|rotulo_faixa }}
+                    </span>
+                {% elif aluna.faixa_etaria == 'menor' %}
+                    <span style="background: #f1e8f7; color: #8a4fa8; padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.875rem; display: inline-block; font-weight: 600;">
+                        {{ aluna|rotulo_faixa }}
                     </span>
                 {% else %}
                     <span style="background: #f4f1f7; color: #6f627b; padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.875rem; display: inline-block; font-weight: 600;">
-                        {{ aluna|mf:"Aluno infantil,Aluna infantil" }}
+                        {{ aluna|rotulo_faixa }}
                     </span>
                 {% endif %}
             </div>

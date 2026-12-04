@@ -1,4 +1,5 @@
 {% extends 'admin_dashboard/base.html' %}
+{% load genero %}
 
 {% block title %}Nova Mensalidade{% endblock %}
 
@@ -267,18 +268,19 @@
                                         data-nome="{{ aluna.nome }}"
                                         data-tipo="{{ aluna.tipo_aluna }}"
                                         data-genero="{{ aluna.genero|default:'' }}"
+                                        data-rotulo="{{ aluna|rotulo_faixa }}"
                                         data-responsavel="{% if aluna.responsavel %}{{ aluna.responsavel.get_full_name|default:aluna.responsavel.username }}{% endif %}"
                                         data-usuario="{% if aluna.usuario %}{{ aluna.usuario.get_full_name|default:aluna.usuario.username }}{% endif %}"
                                         data-tem-responsavel="{% if aluna.responsavel %}true{% else %}false{% endif %}"
                                         data-tem-usuario="{% if aluna.usuario %}true{% else %}false{% endif %}"
                                     >
-                                        {{ aluna.nome }} - {{ aluna.get_tipo_aluna_display }}
+                                        {{ aluna.nome }} - {{ aluna|rotulo_faixa }}
                                     </option>
                                 {% endfor %}
                             </select>
 
                             <small class="mensalidade-help">
-                                Para aluna infantil, normalmente deve existir responsável vinculado. Para aluna adulta, pode ser usado o usuário da própria aluna quando houver login.
+                                Quando o acesso é pela conta do responsável, o responsável precisa estar vinculado. Quando a aluna tem login próprio, pode ser usado o usuário dela.
                             </small>
 
                             <div id="aluna-info" class="mensalidade-info-box">
@@ -432,8 +434,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const nome = selected.dataset.nome || '—';
         const tipo = selected.dataset.tipo || '';
         const masculino = selected.dataset.genero === 'M';
-        const alunoInfantil = masculino ? 'Aluno infantil' : 'Aluna infantil';
-        const alunoAdulto = masculino ? 'Aluno adulto' : 'Aluna adulta';
+        const rotulo = selected.dataset.rotulo || (masculino ? 'Aluno' : 'Aluna');
         const proprioDaPessoa = masculino ? 'do próprio aluno' : 'da própria aluna';
         const responsavel = selected.dataset.responsavel || 'Não informado';
         const usuario = selected.dataset.usuario || 'Não informado';
@@ -442,26 +443,26 @@ document.addEventListener('DOMContentLoaded', function () {
 
         infoPanel.classList.add('is-visible');
         infoNome.textContent = nome;
-        infoTipo.textContent = formatTipo(tipo);
+        infoTipo.textContent = rotulo;
         infoResponsavel.textContent = responsavel;
         infoUsuario.textContent = usuario;
 
         limparAlertas();
 
         if (tipo === 'infantil' && !temResponsavel) {
-            dangerBox.textContent = alunoInfantil + ' sem responsável vinculado. Cadastre ou vincule um responsável antes de criar a mensalidade.';
+            dangerBox.textContent = rotulo + ' sem responsável vinculado. Cadastre ou vincule um responsável antes de criar a mensalidade.';
             dangerBox.classList.add('is-visible');
             return;
         }
 
         if (tipo === 'adulto' && !temResponsavel && !temUsuario) {
-            dangerBox.textContent = alunoAdulto + ' sem usuário próprio e sem responsável vinculado. O sistema pode bloquear a criação da mensalidade.';
+            dangerBox.textContent = rotulo + ' (com login próprio) sem usuário próprio e sem responsável vinculado. O sistema pode bloquear a criação da mensalidade.';
             dangerBox.classList.add('is-visible');
             return;
         }
 
         if (tipo === 'adulto' && !temResponsavel && temUsuario) {
-            warningBox.textContent = alunoAdulto + ' com login próprio. Nesse caso, o sistema pode usar o usuário ' + proprioDaPessoa + ' como responsável financeiro.';
+            warningBox.textContent = rotulo + ' com login próprio. Nesse caso, o sistema pode usar o usuário ' + proprioDaPessoa + ' como responsável financeiro.';
             warningBox.classList.add('is-visible');
             return;
         }

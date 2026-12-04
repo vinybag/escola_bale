@@ -456,7 +456,7 @@ def aluna_criar(request):
 
             else:
                 if not usuario_id:
-                    messages.error(request, 'Selecione o usuário da aluna adulta!')
+                    messages.error(request, 'Selecione o usuário de acesso da aluna!')
                     return redirect('admin_dashboard:aluna_criar')
 
                 try:
@@ -465,7 +465,7 @@ def aluna_criar(request):
                         is_staff=False
                     )
                 except User.DoesNotExist:
-                    messages.error(request, 'Usuário da aluna adulta inválido!')
+                    messages.error(request, 'Usuário de acesso da aluna inválido!')
                     return redirect('admin_dashboard:aluna_criar')
 
                 perfil, created = Perfil.objects.get_or_create(
@@ -960,11 +960,11 @@ def aluna_definir_senha(request, pk):
     aluna = get_object_or_404(Aluna, pk=pk)
 
     if aluna.tipo_aluna != 'adulto':
-        messages.error(request, 'Apenas alunas adultas com login próprio podem ter senha definida por aqui.')
+        messages.error(request, 'Apenas alunas com login próprio podem ter senha definida por aqui.')
         return redirect('admin_dashboard:alunas_list')
 
     if not aluna.usuario:
-        messages.error(request, ('Este aluno adulto ainda não possui um usuário vinculado.' if aluna.genero == 'M' else 'Esta aluna adulta ainda não possui um usuário vinculado.'))
+        messages.error(request, ('Este aluno ainda não possui um usuário vinculado.' if aluna.genero == 'M' else 'Esta aluna ainda não possui um usuário vinculado.'))
         return redirect('admin_dashboard:alunas_list')
 
     if request.method == 'POST':

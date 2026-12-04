@@ -1,4 +1,5 @@
 {% extends 'admin_dashboard/base.html' %}
+{% load genero %}
 
 {% block title %}Editar Responsável{% endblock %}
 
@@ -398,13 +399,13 @@
                                             </a>
                                         </td>
                                         <td>
-                                            {% if aluna.tipo_aluna == 'infantil' %}
-                                                <span style="background: #fce8f0; color: #b07a84; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600;">
-                                                    Infantil
+                                            {% if aluna.faixa_etaria == 'adulto' %}
+                                                <span style="background: #efe7f5; color: #6b2d8f; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600;">
+                                                    {{ aluna|faixa_curta }}
                                                 </span>
                                             {% else %}
-                                                <span style="background: #efe7f5; color: #6b2d8f; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600;">
-                                                    Adulto
+                                                <span style="background: #fce8f0; color: #b07a84; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600;">
+                                                    {{ aluna|faixa_curta }}
                                                 </span>
                                             {% endif %}
                                         </td>

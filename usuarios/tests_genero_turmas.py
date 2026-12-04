@@ -257,3 +257,107 @@ class CardsEStatusPeloGeneroTests(TestCase):
 
         self.assertIn('data-genero="M"', pagina)
         self.assertIn('data-genero="F"', pagina)
+
+
+def aniversario(anos, dias_a_mais=0):
+    """Data de nascimento de quem faz 'anos' hoje (dias_a_mais > 0: faz aniversário só mais tarde)."""
+    hoje = dt.date.today()
+    nascimento = hoje.replace(year=hoje.year - anos) + dt.timedelta(days=dias_a_mais)
+
+    return nascimento
+
+
+@override_settings(STORAGES=STORAGES)
+class FaixaEtariaTests(TestCase):
+    """Infantil até 11 anos · menor de idade de 12 a 17 · adulto a partir de 18 (Estatuto)."""
+
+    def setUp(self):
+        if dt.date.today().strftime('%m-%d') == '02-29':
+            self.skipTest('Teste de fronteira de idade não roda em 29/02.')
+
+    def faixa(self, anos, dias_a_mais=0, **extra):
+        aluna = Aluna(nome='X', data_nascimento=aniversario(anos, dias_a_mais), **extra)
+        return aluna.faixa_etaria
+
+    def test_fronteiras_de_idade(self):
+        self.assertEqual(self.faixa(5), 'infantil')
+        self.assertEqual(self.faixa(11), 'infantil')
+        self.assertEqual(self.faixa(12, dias_a_mais=1), 'infantil')  # faz 12 só amanhã
+        self.assertEqual(self.faixa(12), 'menor')
+        self.assertEqual(self.faixa(17), 'menor')
+        self.assertEqual(self.faixa(18, dias_a_mais=1), 'menor')  # faz 18 só amanhã
+        self.assertEqual(self.faixa(18), 'adulto')
+        self.assertEqual(self.faixa(40), 'adulto')
+
+    def test_sem_data_de_nascimento_segue_o_tipo(self):
+        self.assertEqual(Aluna(nome='X', tipo_aluna='infantil').faixa_etaria, 'infantil')
+        self.assertEqual(Aluna(nome='X', tipo_aluna='adulto').faixa_etaria, 'adulto')
+
+    def test_a_idade_manda_mesmo_com_tipo_diferente(self):
+        self.assertEqual(self.faixa(17, tipo_aluna='infantil'), 'menor')
+        self.assertEqual(self.faixa(19, tipo_aluna='infantil'), 'adulto')
+        self.assertEqual(self.faixa(16, tipo_aluna='adulto'), 'menor')
+
+    def test_tipo_de_acesso_nao_muda_pela_idade(self):
+        usuario = User.objects.create_user('jovem', 'j@x.com', 'x')
+        com_responsavel = Aluna.objects.create(
+            nome='Bia', tipo_aluna='infantil', data_nascimento=aniversario(17))
+        com_login = Aluna.objects.create(
+            nome='Cris', tipo_aluna='adulto', usuario=usuario, data_nascimento=aniversario(16))
+
+        for aluna in (com_responsavel, com_login):
+            aluna.refresh_from_db()
+
+        self.assertEqual(com_responsavel.tipo_aluna, 'infantil')
+        self.assertFalse(com_responsavel.tem_login_proprio)
+        self.assertEqual(com_login.tipo_aluna, 'adulto')
+        self.assertTrue(com_login.tem_login_proprio)
+
+    def test_rotulos_com_genero(self):
+        casos = [
+            (5, 'F', 'Aluna infantil'), (5, 'M', 'Aluno infantil'),
+            (15, 'F', 'Aluna menor de idade'), (15, 'M', 'Aluno menor de idade'),
+            (30, 'F', 'Aluna adulta'), (30, 'M', 'Aluno adulto'),
+        ]
+        for anos, genero, esperado in casos:
+            aluna = Aluna(nome='X', genero=genero, data_nascimento=aniversario(anos))
+            modelo = Template('{% load genero %}{{ a|rotulo_faixa }}|{{ a|faixa_curta }}|{{ a|faixa_slug }}')
+            texto = modelo.render(Context({'a': aluna}))
+
+            self.assertTrue(texto.startswith(esperado + '|'), texto)
+
+    def test_telas_do_admin_mostram_a_faixa(self):
+        admin = User.objects.create_user('adm', 'a@x.com', 'senha-forte-123', is_staff=True)
+        self.client.force_login(admin)
+        mae = User.objects.create_user('mae', 'm@x.com', 'x')
+        Aluna.objects.create(nome='Beatriz Teen', genero='F', responsavel=mae, tipo_aluna='infantil',
+                             data_nascimento=aniversario(17))
+        teen = Aluna.objects.get(nome='Beatriz Teen')
+        Aluna.objects.create(nome='Caio Teen', genero='M', responsavel=mae, tipo_aluna='infantil',
+                             data_nascimento=aniversario(14))
+        Aluna.objects.create(nome='Lia Pequena', genero='F', responsavel=mae, tipo_aluna='infantil',
+                             data_nascimento=aniversario(7))
+
+        lista = self.client.get(reverse('admin_dashboard:alunas_list')).content.decode()
+        self.assertIn('aluna-card-tipo menor">Aluna menor de idade</div>', lista)
+        self.assertIn('aluna-card-tipo menor">Aluno menor de idade</div>', lista)
+        self.assertIn('aluna-card-tipo infantil">Aluna infantil</div>', lista)
+
+        detalhes = self.client.get(reverse('admin_dashboard:aluna_detalhes', args=[teen.pk]))
+        self.assertContains(detalhes, 'Aluna menor de idade')
+
+        responsavel = self.client.get(reverse('admin_dashboard:responsavel_editar', args=[mae.pk]))
+        self.assertContains(responsavel, 'Menor de idade')
+
+        mensalidade = self.client.get(reverse('admin_dashboard:mensalidade_criar')).content.decode()
+        self.assertIn('data-rotulo="Aluno menor de idade"', mensalidade)
+        self.assertIn('Beatriz Teen - Aluna menor de idade', mensalidade)
+
+    def test_cadastro_explica_tipo_de_acesso(self):
+        admin = User.objects.create_user('adm', 'a@x.com', 'senha-forte-123', is_staff=True)
+        self.client.force_login(admin)
+
+        criar = self.client.get(reverse('admin_dashboard:aluna_criar'))
+
+        self.assertContains(criar, 'Com responsável (usa a conta do responsável)')
+        self.assertContains(criar, 'Com login próprio (usa o próprio usuário)')

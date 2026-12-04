@@ -203,6 +203,29 @@ class Aluna(models.Model):
             idade -= 1
         return idade
 
+    # Faixas pelo Estatuto da Criança e do Adolescente: criança até 11 anos (12 incompletos),
+    # adolescente de 12 a 17 e adulto a partir dos 18. É só para EXIBIÇÃO: quem acessa a
+    # conta e quem paga continua sendo definido por "tipo_aluna".
+    IDADE_MAXIMA_INFANTIL = 11
+    IDADE_MAIORIDADE = 18
+
+    @property
+    def faixa_etaria(self):
+        """'infantil' · 'menor' (menor de idade) · 'adulto', calculada pela data de nascimento.
+        Sem data de nascimento, segue o tipo cadastrado."""
+        idade = self.idade
+
+        if idade is None:
+            return 'adulto' if self.tipo_aluna == 'adulto' else 'infantil'
+
+        if idade >= self.IDADE_MAIORIDADE:
+            return 'adulto'
+
+        if idade > self.IDADE_MAXIMA_INFANTIL:
+            return 'menor'
+
+        return 'infantil'
+
     @property
     def tem_login_proprio(self):
         return self.tipo_aluna == 'adulto' and self.usuario_id is not None

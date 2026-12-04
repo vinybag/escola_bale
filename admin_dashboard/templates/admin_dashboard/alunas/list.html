@@ -74,6 +74,10 @@
         color: #6b2d8f;
     }
 
+    .aluna-card-tipo.menor {
+        color: #8a4fa8;
+    }
+
     .aluna-card-tipo.infantil {
         color: #7b7580;
     }
@@ -393,11 +397,7 @@
         <div class="aluna-card-topo">
             <div class="aluna-card-titulo">
                 <h3 class="aluna-card-nome">{{ aluna.nome }}</h3>
-                {% if aluna.tipo_aluna == 'adulto' %}
-                    <div class="aluna-card-tipo adulto">{{ aluna|mf:"Aluno adulto,Aluna adulta" }}</div>
-                {% else %}
-                    <div class="aluna-card-tipo infantil">{{ aluna|mf:"Aluno infantil,Aluna infantil" }}</div>
-                {% endif %}
+                <div class="aluna-card-tipo {{ aluna|faixa_slug }}">{{ aluna|rotulo_faixa }}</div>
             </div>
 
             {% if aluna.ativa %}

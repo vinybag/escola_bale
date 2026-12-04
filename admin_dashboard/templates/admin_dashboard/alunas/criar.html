@@ -208,12 +208,12 @@
                     <div style="margin-bottom: 1rem; padding: 1rem; background: #faf7fc; border: 1px solid #ece3f2; border-radius: 12px;">
                         <div style="display: flex; flex-direction: column; gap: 0.45rem;">
                             <div>
-                                <strong style="color: #4a235f;">Tipo da aluna:</strong>
-                                <span id="tipo_aluna_texto" style="color: #6f627b; font-weight: 600;">Infantil</span>
+                                <strong style="color: #4a235f;">Acesso:</strong>
+                                <span id="tipo_aluna_texto" style="color: #6f627b; font-weight: 600;">Com responsável</span>
                             </div>
 
                             <div id="tipo_aluna_descricao" style="color: #6f6875; font-size: 0.92rem;">
-                                Para aluna infantil, o acesso é feito pela conta da responsável vinculada.
+                                Neste tipo, o acesso é feito pela conta do responsável vinculado.
                             </div>
                         </div>
                     </div>
@@ -234,10 +234,10 @@
                         </div>
 
                         <div>
-                            <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #44384c;">Tipo da aluna</label>
+                            <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #44384c;">Tipo de acesso</label>
                             <select id="tipo_aluna" name="tipo_aluna" class="aluna-select">
-                                <option value="infantil" selected>Infantil</option>
-                                <option value="adulto">Adulto</option>
+                                <option value="infantil" selected>Com responsável (usa a conta do responsável)</option>
+                                <option value="adulto">Com login próprio (usa o próprio usuário)</option>
                             </select>
                         </div>
                     </div>
@@ -256,7 +256,7 @@
                         </div>
 
                         <div id="usuario_wrapper" style="display:none;">
-                            <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #44384c;">Usuário da aluna adulta</label>
+                            <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #44384c;">Usuário de acesso da aluna</label>
                             <select id="usuario" name="usuario" class="aluna-select">
                                 <option value="">Selecione um usuário</option>
                                 {% for usuario in usuarios_adultas %}
@@ -265,7 +265,7 @@
                                     </option>
                                 {% endfor %}
                             </select>
-                            <small style="display: block; margin-top: 0.45rem; color: #8a8390;">Esse usuário será usado para login da aluna adulta.</small>
+                            <small style="display: block; margin-top: 0.45rem; color: #8a8390;">Esse usuário será usado para o login da aluna.</small>
 
                             <div style="margin-top: 1rem;">
                                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #44384c;">Telefone da aluna (WhatsApp)</label>
@@ -394,16 +394,16 @@ document.addEventListener('DOMContentLoaded', function () {
         const tipo = tipoAluna.value;
 
         if (tipo === 'adulto') {
-            tipoAlunaTexto.textContent = 'Adulta';
+            tipoAlunaTexto.textContent = 'Com login próprio';
             tipoAlunaTexto.style.color = '#6b2d8f';
-            tipoAlunaDescricao.textContent = 'Para aluna adulta, o acesso é feito pelo usuário vinculado abaixo.';
+            tipoAlunaDescricao.textContent = 'Neste tipo, o acesso é feito pelo usuário vinculado abaixo.';
             responsavelWrapper.style.display = 'none';
             usuarioWrapper.style.display = 'block';
             cpfWrapper.style.display = 'none';
         } else {
-            tipoAlunaTexto.textContent = 'Infantil';
+            tipoAlunaTexto.textContent = 'Com responsável';
             tipoAlunaTexto.style.color = '#6f627b';
-            tipoAlunaDescricao.textContent = 'Para aluna infantil, o acesso é feito pela conta da responsável vinculada.';
+            tipoAlunaDescricao.textContent = 'Neste tipo, o acesso é feito pela conta do responsável vinculado.';
             responsavelWrapper.style.display = 'block';
             usuarioWrapper.style.display = 'none';
             cpfWrapper.style.display = 'grid';

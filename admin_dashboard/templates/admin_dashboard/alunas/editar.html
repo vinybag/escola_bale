@@ -248,16 +248,16 @@
                         <div style="display: flex; flex-direction: column; gap: 0.45rem;">
                             <div>
                                 <strong style="color: #4a235f;">
-                                    Tipo d{{ aluna|mf:"o aluno,a aluna" }}:
+                                    Acesso d{{ aluna|mf:"o aluno,a aluna" }}:
                                 </strong>
 
                                 {% if aluna.tipo_aluna == 'adulto' %}
                                     <span style="color: #6b2d8f; font-weight: 600;">
-                                        Adulta
+                                        Com login próprio
                                     </span>
                                 {% else %}
                                     <span style="color: #6f627b; font-weight: 600;">
-                                        Infantil
+                                        Com responsável
                                     </span>
                                 {% endif %}
                             </div>
@@ -278,12 +278,12 @@
                                     </div>
                                 {% else %}
                                     <div style="color: #8a6a9f; font-size: 0.92rem;">
-                                        {{ aluna|mf:"Este aluno adulto,Esta aluna adulta" }} ainda não possui um usuário vinculado.
+                                        {{ aluna|mf:"Este aluno,Esta aluna" }} ainda não possui um usuário vinculado.
                                     </div>
                                 {% endif %}
                             {% else %}
                                 <div style="color: #6f6875; font-size: 0.92rem;">
-                                    Para {{ aluna|mf:"aluno infantil,aluna infantil" }}, o acesso é feito pela conta da responsável vinculada.
+                                    Neste tipo de acesso, a conta usada é a do responsável vinculado.
                                 </div>
                             {% endif %}
                         </div>
@@ -319,16 +319,16 @@
 
                         <div>
                             <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #44384c;">
-                                Tipo d{{ aluna|mf:"o aluno,a aluna" }}
+                                Tipo de acesso
                             </label>
 
                             <select id="tipo_aluna" name="tipo_aluna" class="aluna-select">
                                 <option value="infantil" {% if aluna.tipo_aluna == 'infantil' %}selected{% endif %}>
-                                    Infantil
+                                    Com responsável (usa a conta do responsável)
                                 </option>
 
                                 <option value="adulto" {% if aluna.tipo_aluna == 'adulto' %}selected{% endif %}>
-                                    Adulto
+                                    Com login próprio (usa o próprio usuário)
                                 </option>
                             </select>
                         </div>
@@ -362,7 +362,7 @@
                             {% if aluna.tipo_aluna != 'adulto' %}style="display: none;"{% endif %}
                         >
                             <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #44384c;">
-                                Usuário d{{ aluna|mf:"o aluno adulto,a aluna adulta" }}
+                                Usuário d{{ aluna|mf:"o aluno,a aluna" }}
                             </label>
 
                             <select id="usuario" name="usuario" class="aluna-select">
