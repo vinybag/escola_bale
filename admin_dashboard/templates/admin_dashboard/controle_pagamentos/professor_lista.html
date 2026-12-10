@@ -16,20 +16,25 @@
     .pp-total { color: #35203f; font-size: 1.35rem; font-weight: 700; margin-bottom: 0.9rem; }
     .pp-card a { display: inline-block; background: #6b2d8f; color: #fff; text-decoration: none; padding: 0.6rem 1.1rem; border-radius: 8px; font-weight: 600; white-space: nowrap; }
     .pp-card a:hover { background: #4a235f; }
+    .pp-mes { color: #4a235f; margin: 1.5rem 0 0.75rem; font-size: 1.1rem; }
+    .pp-mes span { color: #35203f; font-size: 0.95rem; font-weight: 600; }
     .pp-vazio { background: #fff; border-radius: 12px; padding: 2rem 1rem; text-align: center; color: #7a6c80; border: 1px solid #ece3f2; }
 </style>
 
 {% if itens %}
-    <div class="pp-cards">
-        {% for item in itens %}
-            <div class="pp-card">
-                <h3>{{ item.controle.turma.nome }}</h3>
-                <p>{{ item.mes_nome|capfirst }} · enviado em {{ item.controle.enviado_em|date:"d/m/Y" }}</p>
-                <div class="pp-total">{{ item.total_txt }}</div>
-                <a href="{% url 'admin_dashboard:professor_pagamento_detalhe' item.controle.pk %}">Ver detalhes</a>
-            </div>
-        {% endfor %}
-    </div>
+    {% for grupo in itens %}
+        <h3 class="pp-mes">{{ grupo.mes_nome|capfirst }}{% if grupo.varias %} <span>· total de todas as turmas: {{ grupo.total_txt }}</span>{% endif %}</h3>
+        <div class="pp-cards">
+            {% for item in grupo.itens %}
+                <div class="pp-card">
+                    <h3>{{ item.controle.turma.nome }}</h3>
+                    <p>Enviado em {{ item.controle.enviado_em|date:"d/m/Y" }}</p>
+                    <div class="pp-total">{{ item.total_txt }}</div>
+                    <a href="{% url 'admin_dashboard:professor_pagamento_detalhe' item.controle.pk %}">Ver detalhes</a>
+                </div>
+            {% endfor %}
+        </div>
+    {% endfor %}
 {% else %}
     <div class="pp-vazio">Nenhum pagamento enviado ainda.</div>
 {% endif %}

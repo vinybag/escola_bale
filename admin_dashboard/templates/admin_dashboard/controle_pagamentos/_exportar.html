@@ -55,7 +55,7 @@
 
         dados.linhas.forEach(function (linha) {
             var tr = document.createElement('tr');
-            var celulas = [linha.nome, dados.modalidade, dados.mesCurto || dados.mes, moeda(linha.valor)];
+            var celulas = [linha.nome, linha.modalidade || dados.modalidade, dados.mesCurto || dados.mes, moeda(linha.valor)];
             celulas.forEach(function (c, i) {
                 var td = texto(document.createElement('td'), c);
                 if (i === 3) { td.className = 'num'; }
@@ -82,7 +82,7 @@
 
     function nomeArquivo(extensao) {
         var d = window.dadosExportacao();
-        var base = ('bailah-pagamentos-' + d.modalidade + '-' + d.mesCodigo)
+        var base = ('bailah-pagamentos-' + (d.arquivo || d.modalidade) + '-' + d.mesCodigo)
             .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').toLowerCase();
         return base + '.' + extensao;
     }

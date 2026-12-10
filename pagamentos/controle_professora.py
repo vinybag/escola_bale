@@ -7,7 +7,7 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 from django.utils import timezone
 
-from usuarios.models import Aluna
+from usuarios.models import Aluna, Turma
 
 from .models import AjusteControlePagamento, ControlePagamento, Mensalidade
 
@@ -108,6 +108,15 @@ def linhas(controle):
 
     ajustes = {a.aluna_id: a.valor for a in controle.ajustes.all()} if controle.pk else {}
 
+    # Aluna em duas turmas da MESMA professora: o valor da mensalidade conta uma vez só, na
+    # primeira turma (por nome); na outra o valor padrão é 0,00 (dá para acertar a mão).
+    irmas = []
+    if turma.professor_responsavel_id:
+        irmas = list(
+            Turma.objects.filter(professor_responsavel_id=turma.professor_responsavel_id, ativa=True)
+            .exclude(tipo='aula_experimental').order_by('nome', 'pk')
+        )
+
     resultado = []
 
     for aluna in alunas:
@@ -116,7 +125,12 @@ def linhas(controle):
         base = validas or itens
         da_mensalidade = sum((m.valor for m in base), Decimal('0.00')) if base else None
         ajustado = ajustes.get(aluna.pk)
-        valor = ajustado if ajustado is not None else (da_mensalidade or Decimal('0.00'))
+
+        minhas = {t.pk for t in aluna.turmas.all()}
+        dona = next((t for t in irmas if t.pk in minhas), None)
+        contada_em = dona.nome if dona is not None and dona.pk != turma.pk else ''
+        padrao = Decimal('0.00') if contada_em else da_mensalidade
+        valor = ajustado if ajustado is not None else (padrao or Decimal('0.00'))
 
         resultado.append({
             'aluna': aluna,
@@ -125,8 +139,11 @@ def linhas(controle):
             'mensalidade': da_mensalidade,
             'mensalidade_txt': formatar_moeda(da_mensalidade) if da_mensalidade is not None else '—',
             'mensalidade_num': formatar_numero(da_mensalidade) if da_mensalidade is not None else '',
+            'padrao': padrao,
+            'padrao_num': formatar_numero(padrao) if padrao is not None else '',
+            'contada_em': contada_em,
             'valor': valor,
-            'valor_txt': formatar_numero(valor) if (ajustado is not None or da_mensalidade is not None) else '',
+            'valor_txt': formatar_numero(valor) if (ajustado is not None or padrao is not None) else '',
             'editado': ajustado is not None,
             'tambem': [t.nome for t in aluna.turmas.all() if t.ativa and t.pk != turma.pk],
         })
@@ -141,14 +158,14 @@ def total(linhas_):
 @transaction.atomic
 def salvar_valores(controle, post):
     """
-    Lê os campos "valor_<id da aluna>" e guarda só o que difere da mensalidade.
+    Lê os campos "valor_<id da turma>_<id da aluna>" e guarda só o que difere da mensalidade.
     Campo vazio = volta ao valor da mensalidade. Levanta ValueError("<nome>") se algum valor for inválido.
     """
     atuais = linhas(controle)
     novos = {}
 
     for linha in atuais:
-        campo = post.get(f'valor_{linha["aluna"].pk}')
+        campo = post.get(f'valor_{controle.turma_id}_{linha["aluna"].pk}')
 
         if campo is None:  # campo não veio no formulário: não mexe
             continue
@@ -165,9 +182,9 @@ def salvar_valores(controle, post):
             continue
 
         valor = novos[pk]
-        da_mensalidade = linha['mensalidade']
+        padrao = linha['padrao']
 
-        if valor is None or (da_mensalidade is not None and valor == da_mensalidade):
+        if valor is None or (padrao is not None and valor == padrao):
             controle.ajustes.filter(aluna_id=pk).delete()
         else:
             AjusteControlePagamento.objects.update_or_create(

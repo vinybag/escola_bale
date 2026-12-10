@@ -137,7 +137,7 @@ class SalvarTests(Base):
         self.controle_ = self.controle()
 
     def test_edicao_muda_o_valor_e_o_total_sem_mexer_na_mensalidade(self):
-        cp.salvar_valores(self.controle_, {f'valor_{self.ana.pk}': '100,00', f'valor_{self.bia.pk}': '90,00'})
+        cp.salvar_valores(self.controle_, {f'valor_{self.gin.pk}_{self.ana.pk}': '100,00', f'valor_{self.gin.pk}_{self.bia.pk}': '90,00'})
 
         linhas = cp.linhas(self.controle_)
 
@@ -148,20 +148,20 @@ class SalvarTests(Base):
         self.assertEqual(Mensalidade.objects.get(aluna=self.ana).valor, D('110'))  # cobrança intacta
 
     def test_valor_igual_ao_da_mensalidade_nao_guarda_ajuste(self):
-        cp.salvar_valores(self.controle_, {f'valor_{self.ana.pk}': '110,00'})
+        cp.salvar_valores(self.controle_, {f'valor_{self.gin.pk}_{self.ana.pk}': '110,00'})
 
         self.assertEqual(AjusteControlePagamento.objects.count(), 0)
 
     def test_campo_vazio_volta_ao_valor_da_mensalidade(self):
-        cp.salvar_valores(self.controle_, {f'valor_{self.ana.pk}': '50'})
-        cp.salvar_valores(self.controle_, {f'valor_{self.ana.pk}': ''})
+        cp.salvar_valores(self.controle_, {f'valor_{self.gin.pk}_{self.ana.pk}': '50'})
+        cp.salvar_valores(self.controle_, {f'valor_{self.gin.pk}_{self.ana.pk}': ''})
 
         self.assertEqual(AjusteControlePagamento.objects.count(), 0)
         self.assertEqual(cp.linhas(self.controle_)[0]['valor'], D('110'))
 
     def test_valor_invalido_nao_salva_nada(self):
         with self.assertRaises(ValueError) as erro:
-            cp.salvar_valores(self.controle_, {f'valor_{self.ana.pk}': '50', f'valor_{self.bia.pk}': 'abc'})
+            cp.salvar_valores(self.controle_, {f'valor_{self.gin.pk}_{self.ana.pk}': '50', f'valor_{self.gin.pk}_{self.bia.pk}': 'abc'})
 
         self.assertEqual(str(erro.exception), 'Bia')
         self.assertEqual(AjusteControlePagamento.objects.count(), 0)
@@ -169,19 +169,19 @@ class SalvarTests(Base):
     def test_valor_para_quem_nao_tem_mensalidade(self):
         sem = self.aluna('Sem Mens')
 
-        cp.salvar_valores(self.controle_, {f'valor_{sem.pk}': '75,00'})
+        cp.salvar_valores(self.controle_, {f'valor_{self.gin.pk}_{sem.pk}': '75,00'})
 
         self.assertEqual({l['nome']: l['valor'] for l in cp.linhas(self.controle_)}['Sem Mens'], D('75'))
 
     def test_ignora_aluna_que_nao_e_da_turma(self):
         estranha = self.aluna('Da Bale', turmas=[self.bale], valor='80')
 
-        cp.salvar_valores(self.controle_, {f'valor_{estranha.pk}': '1,00'})
+        cp.salvar_valores(self.controle_, {f'valor_{self.gin.pk}_{estranha.pk}': '1,00'})
 
         self.assertEqual(AjusteControlePagamento.objects.count(), 0)
 
     def test_ajuste_so_vale_para_aquele_mes(self):
-        cp.salvar_valores(self.controle_, {f'valor_{self.ana.pk}': '50'})
+        cp.salvar_valores(self.controle_, {f'valor_{self.gin.pk}_{self.ana.pk}': '50'})
         Mensalidade.objects.create(aluna=self.ana, responsavel=self.mae, mes_referencia=date(2027, 1, 1),
                                    valor=D('110'), data_vencimento=date(2027, 1, 10))
 
@@ -219,7 +219,7 @@ class TelaAdminTests(Base):
     def test_abre_sem_turma(self):
         resposta = self.cliente.get(self.url)
 
-        self.assertContains(resposta, 'Escolha a turma e o mês')
+        self.assertContains(resposta, 'Marque a turma')
         self.assertContains(resposta, 'Ginástica')
 
     def test_mostra_alunas_valores_e_total(self):
@@ -239,13 +239,13 @@ class TelaAdminTests(Base):
         self.assertNotContains(self.cliente.get(self.url), 'Experimental X')
 
     def test_salvar_valores_e_total_novo(self):
-        resposta = self.post('salvar', **{f'valor_{self.ana.pk}': '100,00', f'valor_{self.bia.pk}': '90,00'})
+        resposta = self.post('salvar', **{f'valor_{self.gin.pk}_{self.ana.pk}': '100,00', f'valor_{self.gin.pk}_{self.bia.pk}': '90,00'})
 
         self.assertContains(resposta, 'Valores salvos')
         self.assertContains(resposta, 'R$ 190,00')
 
     def test_valor_invalido_mostra_erro_e_nao_salva(self):
-        resposta = self.post('salvar', **{f'valor_{self.ana.pk}': 'abc'})
+        resposta = self.post('salvar', **{f'valor_{self.gin.pk}_{self.ana.pk}': 'abc'})
 
         self.assertContains(resposta, 'Valor inválido para Ana')
         self.assertEqual(AjusteControlePagamento.objects.count(), 0)
@@ -259,7 +259,7 @@ class TelaAdminTests(Base):
         self.assertFalse(ControlePagamento.objects.get(turma=self.sem_prof).enviado)
 
     def test_enviar_salva_os_valores_da_tela_e_libera(self):
-        resposta = self.post('enviar', **{f'valor_{self.ana.pk}': '100,00'})
+        resposta = self.post('enviar', **{f'valor_{self.gin.pk}_{self.ana.pk}': '100,00'})
 
         self.assertContains(resposta, 'Enviado')
         controle = ControlePagamento.objects.get(turma=self.gin)
@@ -292,7 +292,7 @@ class TelaProfessoraTests(Base):
         self.assertEqual(self.cliente.get(self.detalhe()).status_code, 404)
 
     def test_ve_depois_de_enviar_com_os_valores_editados(self):
-        cp.salvar_valores(self.controle_, {f'valor_{self.ana.pk}': '100,00'})
+        cp.salvar_valores(self.controle_, {f'valor_{self.gin.pk}_{self.ana.pk}': '100,00'})
         cp.enviar(self.controle_)
 
         self.assertContains(self.cliente.get(self.lista), 'R$ 190,00')
@@ -328,7 +328,7 @@ class TelaProfessoraTests(Base):
 
     def test_reenviar_atualiza_o_que_ela_ve(self):
         cp.enviar(self.controle_)
-        cp.salvar_valores(self.controle_, {f'valor_{self.ana.pk}': '50,00'})
+        cp.salvar_valores(self.controle_, {f'valor_{self.gin.pk}_{self.ana.pk}': '50,00'})
         cp.enviar(self.controle_)
 
         self.assertContains(self.cliente.get(self.detalhe()), 'R$ 140,00')
@@ -363,3 +363,108 @@ class TelaProfessoraTests(Base):
         resposta = self.cliente.get(self.lista)
 
         self.assertContains(resposta, 'Pagamento das aulas')
+
+
+class VariasTurmasTests(Base):
+    """Marcar várias turmas (ex.: todas as da professora) e ver o total de todas as aulas."""
+
+    def setUp(self):
+        super().setUp()
+        self.gin2 = Turma.objects.create(nome='Ginástica Adulto', professor_responsavel=self.prof)
+        self.ana = self.aluna('Ana', turmas=[self.gin], valor='110')
+        self.bia = self.aluna('Bia', turmas=[self.gin2], valor='90')
+        self.cris = self.aluna('Cris', turmas=[self.gin, self.gin2], valor='150')  # faz as duas
+        self.cliente = Client()
+        self.cliente.login(username='adm', password='x')
+        self.url = reverse('admin_dashboard:controle_pagamentos')
+
+    def abrir(self, *turmas):
+        return self.cliente.get(self.url, {'turma': [t.pk for t in turmas], 'mes': '2026-12'})
+
+    def post(self, acao, *turmas, **campos):
+        dados = {'turma': [t.pk for t in turmas], 'mes': '2026-12', 'acao': acao}
+        dados.update(campos)
+
+        return self.cliente.post(self.url, dados, follow=True)
+
+    def test_aluna_em_duas_turmas_da_mesma_professora_conta_uma_vez(self):
+        # ordem alfabética: "Ginástica" vem antes de "Ginástica Adulto"
+        primeira = {l['nome']: l for l in cp.linhas(self.controle(self.gin))}
+        segunda = {l['nome']: l for l in cp.linhas(self.controle(self.gin2))}
+
+        self.assertEqual(primeira['Cris']['valor'], D('150'))
+        self.assertEqual(segunda['Cris']['valor'], D('0'))
+        self.assertEqual(segunda['Cris']['contada_em'], 'Ginástica')
+        self.assertEqual(segunda['Cris']['mensalidade'], D('150'))  # a mensalidade real continua visível
+        total = cp.total(cp.linhas(self.controle(self.gin))) + cp.total(cp.linhas(self.controle(self.gin2)))
+        self.assertEqual(total, D('350'))  # 110 + 90 + 150, e não 500
+
+    def test_o_padrao_nao_depende_de_quais_turmas_estao_marcadas(self):
+        sozinha = {l['nome']: l['valor'] for l in cp.linhas(self.controle(self.gin2))}
+
+        self.assertEqual(sozinha['Cris'], D('0'))
+
+    def test_professoras_diferentes_nao_se_misturam(self):
+        extra = self.aluna('Dani', turmas=[self.gin, self.bale], valor='200')
+
+        self.assertEqual({l['nome']: l['valor'] for l in cp.linhas(self.controle(self.gin))}['Dani'], D('200'))
+        self.assertEqual({l['nome']: l['valor'] for l in cp.linhas(self.controle(self.bale))}['Dani'], D('200'))
+
+    def test_pagina_mostra_as_duas_turmas_e_o_total_geral(self):
+        resposta = self.abrir(self.gin, self.gin2)
+
+        self.assertContains(resposta, 'Total de todas as turmas')
+        self.assertContains(resposta, 'R$ 350,00')
+        self.assertContains(resposta, 'Subtotal da turma', count=2)
+        self.assertContains(resposta, 'Valor já contado em Ginástica')
+        self.assertContains(resposta, 'Marcar todas')
+
+    def test_uma_turma_so_continua_como_antes(self):
+        resposta = self.abrir(self.gin)
+
+        self.assertNotContains(resposta, 'Total de todas as turmas')
+        self.assertContains(resposta, 'Total a pagar à professora')
+
+    def test_link_antigo_com_uma_turma_continua_funcionando(self):
+        resposta = self.cliente.get(self.url, {'turma': self.gin.pk, 'mes': '2026-12'})
+
+        self.assertContains(resposta, 'Ana')
+
+    def test_salvar_guarda_por_turma_sem_misturar_a_mesma_aluna(self):
+        self.post('salvar', self.gin, self.gin2, **{
+            f'valor_{self.gin.pk}_{self.cris.pk}': '100,00',
+            f'valor_{self.gin2.pk}_{self.cris.pk}': '50,00',
+        })
+
+        self.assertEqual({l['nome']: l['valor'] for l in cp.linhas(self.controle(self.gin))}['Cris'], D('100'))
+        self.assertEqual({l['nome']: l['valor'] for l in cp.linhas(self.controle(self.gin2))}['Cris'], D('50'))
+
+    def test_valor_igual_ao_padrao_nao_guarda_ajuste_na_turma_que_nao_e_a_dona(self):
+        self.post('salvar', self.gin, self.gin2, **{f'valor_{self.gin2.pk}_{self.cris.pk}': '0,00'})
+
+        self.assertEqual(AjusteControlePagamento.objects.count(), 0)
+
+    def test_enviar_varias_envia_todas_as_que_tem_professora(self):
+        resposta = self.post('enviar', self.gin, self.gin2, self.sem_prof)
+
+        self.assertContains(resposta, 'Enviado (2 turmas)')
+        self.assertContains(resposta, 'Sem professora responsável')
+        self.assertTrue(ControlePagamento.objects.get(turma=self.gin).enviado)
+        self.assertTrue(ControlePagamento.objects.get(turma=self.gin2).enviado)
+        self.assertFalse(ControlePagamento.objects.get(turma=self.sem_prof).enviado)
+
+    def test_retirar_varias(self):
+        self.post('enviar', self.gin, self.gin2)
+        self.post('retirar', self.gin, self.gin2)
+
+        self.assertFalse(ControlePagamento.objects.filter(enviado=True).exists())
+
+    def test_professora_ve_o_total_do_mes_somando_as_turmas(self):
+        self.post('enviar', self.gin, self.gin2)
+        prof = Client()
+        prof.login(username='prof', password='x')
+
+        resposta = prof.get(reverse('admin_dashboard:professor_pagamentos'))
+
+        self.assertContains(resposta, 'total de todas as turmas: R$ 350,00')
+        self.assertContains(resposta, 'Ginástica Adulto')
