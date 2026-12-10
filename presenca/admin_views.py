@@ -3,7 +3,7 @@ Telas do admin personalizado (admin_dashboard) para o controle de presença.
 Só quem tem is_staff acessa, igual ao resto do painel.
 """
 import io
-from datetime import datetime
+from datetime import date, datetime
 from functools import wraps
 from urllib.parse import urlencode
 
@@ -251,6 +251,77 @@ def marcar_manual(request):
         messages.error(request, erro)
     else:
         messages.success(request, f'Presença de {aluna.nome} em {dia:%d/%m} ({turma.nome}) marcada.')
+    return _voltar(request)
+
+
+LIMITE_MARCAR_VARIAS = 500
+
+
+@staff_required
+@require_POST
+def marcar_varias(request):
+    """
+    Marca a presença de várias alunas de uma vez (as caixinhas da lista).
+    Cada item vem como "aluna:turma:AAAA-MM-DD" e passa pelas mesmas regras da marcação
+    individual: data futura, aluna fora da turma e dia sem aula são recusados.
+    """
+    brutos = request.POST.getlist('alvo')
+
+    if not brutos:
+        messages.info(request, 'Nenhuma aluna selecionada.')
+        return _voltar(request)
+
+    if len(brutos) > LIMITE_MARCAR_VARIAS:
+        messages.error(request, f'Selecione no máximo {LIMITE_MARCAR_VARIAS} de cada vez.')
+        return _voltar(request)
+
+    alvos, vistos = [], set()
+
+    for bruto in brutos:
+        try:
+            aluna_id, turma_id, dia = bruto.split(':')
+            alvo = (int(aluna_id), int(turma_id), date.fromisoformat(dia))
+        except ValueError:
+            continue
+
+        if alvo not in vistos:
+            vistos.add(alvo)
+            alvos.append(alvo)
+
+    alunas = Aluna.objects.in_bulk({a for a, _, _ in alvos})
+    turmas = Turma.objects.in_bulk({t for _, t, _ in alvos})
+    marcadas, erros = 0, []
+
+    for aluna_id, turma_id, dia in alvos:
+        aluna, turma = alunas.get(aluna_id), turmas.get(turma_id)
+
+        if aluna is None or turma is None:
+            erros.append('uma aluna ou turma não foi encontrada')
+            continue
+
+        _, erro = marcar_presenca_manual(aluna, turma, dia, request.user)
+
+        if erro:
+            erros.append(f'{aluna.nome} ({dia:%d/%m}, {turma.nome}): {erro}')
+        else:
+            marcadas += 1
+
+    if marcadas:
+        messages.success(
+            request,
+            f'{marcadas} presença{"s" if marcadas > 1 else ""} marcada{"s" if marcadas > 1 else ""}.',
+        )
+
+    if erros:
+        mostrados = '; '.join(erros[:5]) + (f'; e mais {len(erros) - 5}.' if len(erros) > 5 else '.')
+        messages.error(
+            request,
+            f'{len(erros)} não {"puderam" if len(erros) > 1 else "pôde"} ser marcada{"s" if len(erros) > 1 else ""}: {mostrados}',
+        )
+
+    if not marcadas and not erros:
+        messages.info(request, 'Nenhuma aluna selecionada.')
+
     return _voltar(request)
 
 

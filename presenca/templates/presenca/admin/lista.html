@@ -111,10 +111,22 @@
                 <span>❌ {{ bloco.faltas }} falta{{ bloco.faltas|pluralize }}</span>
                 {% if bloco.aguardando %}<span>⏳ {{ bloco.aguardando }} aguardando</span>{% endif %}
             </div>
+            {% if bloco.presentes != bloco.linhas|length %}
+                <button type="button" class="pr-btn pr-marcar-aula" data-rotulo-marcar="Selecionar todas sem presença" data-rotulo-limpar="Limpar seleção desta aula">Selecionar todas sem presença</button>
+            {% endif %}
         </div>
 
         {% for r in bloco.linhas %}
         <div class="pr-linha">
+            {% if r.status != 'presente' %}
+                <label class="pr-sel" title="Selecionar {{ r.aluna.nome }}">
+                    <input type="checkbox" name="alvo" form="form-varias" class="pr-caixa"
+                           value="{{ r.aluna.pk }}:{{ r.turma.pk }}:{{ r.data|date:'Y-m-d' }}"
+                           aria-label="Selecionar {{ r.aluna.nome }} em {{ r.data|date:'d/m' }}">
+                </label>
+            {% else %}
+                <span class="pr-sel" aria-hidden="true"></span>
+            {% endif %}
             <div class="quem">
                 <a href="{% url 'admin_dashboard:presenca_aluna' r.aluna.pk %}">{{ r.aluna.nome }}</a>
                 <small>{% include 'presenca/admin/_info.html' %}</small>
@@ -128,4 +140,64 @@
 {% empty %}
     <div class="pr-vazio">{{ vazio }}</div>
 {% endfor %}
+
+<form method="post" id="form-varias" action="{% url 'admin_dashboard:presenca_marcar_varias' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ url_atual }}">
+    <div class="pr-selecao" id="pr-barra" hidden>
+        <strong><span id="pr-contador">0</span> <span id="pr-contador-texto">selecionada</span></strong>
+        <div class="pr-selecao-botoes">
+            <button type="button" class="pr-btn" id="pr-limpar">Limpar seleção</button>
+            <button type="submit" class="pr-btn principal" id="pr-enviar">Marcar presença das selecionadas</button>
+        </div>
+    </div>
+</form>
+
+<script>
+(function () {
+    var caixas = Array.prototype.slice.call(document.querySelectorAll('.pr-caixa'));
+    var barra = document.getElementById('pr-barra');
+    if (!caixas.length || !barra) { return; }
+
+    function atualizar() {
+        var marcadas = caixas.filter(function (c) { return c.checked; }).length;
+        document.getElementById('pr-contador').textContent = marcadas;
+        document.getElementById('pr-contador-texto').textContent = marcadas === 1 ? 'selecionada' : 'selecionadas';
+        barra.hidden = marcadas === 0;
+
+        document.querySelectorAll('.pr-aula').forEach(function (aula) {
+            var botao = aula.querySelector('.pr-marcar-aula');
+            if (!botao) { return; }
+            var dela = Array.prototype.slice.call(aula.querySelectorAll('.pr-caixa'));
+            var todas = dela.length > 0 && dela.every(function (c) { return c.checked; });
+            botao.textContent = todas ? botao.getAttribute('data-rotulo-limpar') : botao.getAttribute('data-rotulo-marcar');
+        });
+    }
+
+    caixas.forEach(function (c) { c.addEventListener('change', atualizar); });
+
+    document.querySelectorAll('.pr-marcar-aula').forEach(function (botao) {
+        botao.addEventListener('click', function () {
+            var dela = Array.prototype.slice.call(botao.closest('.pr-aula').querySelectorAll('.pr-caixa'));
+            var todas = dela.every(function (c) { return c.checked; });
+            dela.forEach(function (c) { c.checked = !todas; });
+            atualizar();
+        });
+    });
+
+    document.getElementById('pr-limpar').addEventListener('click', function () {
+        caixas.forEach(function (c) { c.checked = false; });
+        atualizar();
+    });
+
+    document.getElementById('form-varias').addEventListener('submit', function (evento) {
+        var n = caixas.filter(function (c) { return c.checked; }).length;
+        if (!n || !confirm('Marcar presença de ' + n + (n === 1 ? ' aluna' : ' alunas') + '?')) {
+            evento.preventDefault();
+        }
+    });
+
+    atualizar();
+})();
+</script>
 {% endblock %}

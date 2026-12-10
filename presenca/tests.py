@@ -655,3 +655,125 @@ class HorariosDaTurmaTests(TestCase):
         # salvo: só segunda 14-15. Repetido (seg), fim<início (ter) e incompleto (qua) geram aviso
         self.assertEqual(len(avisos), 3)
         self.assertEqual(list(turma.horarios_aula.values_list('dia_semana', flat=True)), [0])
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class MarcarVariasTests(TestCase):
+    """Caixinhas da lista: marcar a presença de várias alunas de uma vez."""
+
+    def setUp(self):
+        define_inicio(SEG_02)
+        self.staff = cria_usuario('admin', staff=True)
+        self.turma_a = cria_turma('Ballet A', dia=0, inicio=(14, 0), fim=(15, 0))
+        self.turma_b = cria_turma('Ballet B', dia=0, inicio=(16, 0), fim=(17, 0))
+        self.ana = cria_aluna('Ana', [self.turma_a, self.turma_b])
+        self.bia = cria_aluna('Bia', [self.turma_a])
+        self.cris = cria_aluna('Cris', [self.turma_a])
+        self.client.force_login(self.staff)
+        self.url = reverse('admin_dashboard:presenca_marcar_varias')
+
+    def alvo(self, aluna, turma=None, dia='2026-11-09'):
+        return f'{aluna.pk}:{(turma or self.turma_a).pk}:{dia}'
+
+    def enviar(self, *alvos, **extra):
+        with agora(2026, 11, 9, 18):
+            return self.client.post(self.url, {'alvo': list(alvos), **extra}, follow=True)
+
+    def test_marca_varias_de_uma_vez_como_manual(self):
+        resposta = self.enviar(self.alvo(self.ana), self.alvo(self.bia), self.alvo(self.cris))
+
+        self.assertContains(resposta, '3 presenças marcadas')
+        self.assertEqual(Presenca.objects.count(), 3)
+        self.assertEqual({p.origem for p in Presenca.objects.all()}, {'manual'})
+        self.assertEqual({p.registrada_por for p in Presenca.objects.all()}, {self.staff})
+
+    def test_uma_so(self):
+        self.assertContains(self.enviar(self.alvo(self.bia)), '1 presença marcada')
+
+    def test_restaura_quem_estava_desmarcada(self):
+        presenca = Presenca.objects.create(aluna=self.bia, turma=self.turma_a, data=SEG_09)
+        presenca.anular(self.staff, 'teste')
+
+        self.enviar(self.alvo(self.bia))
+
+        presenca.refresh_from_db()
+        self.assertFalse(presenca.anulada)
+
+    def test_regras_valem_para_cada_uma_e_as_validas_passam(self):
+        resposta = self.enviar(
+            self.alvo(self.ana),                       # ok
+            self.alvo(self.bia, dia='2026-11-16'),     # data futura
+            self.alvo(self.cris, dia='2026-11-10'),    # terça: sem aula
+            self.alvo(self.bia, self.turma_b),         # Bia não faz a turma B
+        )
+
+        self.assertContains(resposta, '1 presença marcada')
+        self.assertContains(resposta, '3 não puderam ser marcadas')
+        self.assertContains(resposta, 'data futura')
+        self.assertContains(resposta, 'não faz parte da turma')
+        self.assertEqual(list(Presenca.objects.values_list('aluna__nome', flat=True)), ['Ana'])
+
+    def test_repetidos_contam_uma_vez_e_repetir_a_acao_nao_duplica(self):
+        self.enviar(self.alvo(self.bia), self.alvo(self.bia))
+        self.enviar(self.alvo(self.bia))
+
+        self.assertEqual(Presenca.objects.count(), 1)
+
+    def test_lixo_e_vazio_nao_quebram(self):
+        resposta = self.enviar('abc', '1:2', 'x:y:z', '1:1:2026-99-99')
+        self.assertContains(resposta, 'Nenhuma aluna selecionada')
+
+        with agora(2026, 11, 9, 18):
+            resposta = self.client.post(self.url, {}, follow=True)
+        self.assertContains(resposta, 'Nenhuma aluna selecionada')
+        self.assertEqual(Presenca.objects.count(), 0)
+
+    def test_aluna_ou_turma_inexistente(self):
+        resposta = self.enviar(f'99999:{self.turma_a.pk}:2026-11-09')
+
+        self.assertContains(resposta, 'não foi encontrada')
+
+    def test_limite_por_envio(self):
+        with agora(2026, 11, 9, 18):
+            resposta = self.client.post(self.url, {'alvo': [self.alvo(self.bia)] * 501}, follow=True)
+
+        self.assertContains(resposta, 'no máximo 500')
+        self.assertEqual(Presenca.objects.count(), 0)
+
+    def test_so_staff_e_so_post(self):
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+
+        self.client.force_login(cria_usuario('mae'))
+        resposta = self.client.post(self.url, {'alvo': [self.alvo(self.bia)]})
+
+        self.assertEqual(resposta.status_code, 302)
+        self.assertEqual(Presenca.objects.count(), 0)
+
+    def test_next_malicioso_volta_para_a_lista(self):
+        with agora(2026, 11, 9, 18):
+            resposta = self.client.post(self.url, {'alvo': [self.alvo(self.bia)], 'next': 'https://mau.example/'})
+
+        self.assertRedirects(resposta, reverse('admin_dashboard:presenca_lista'), fetch_redirect_response=False)
+
+    def test_a_lista_mostra_caixinha_so_para_quem_nao_tem_presenca(self):
+        Presenca.objects.create(aluna=self.ana, turma=self.turma_a, data=SEG_09)
+
+        with agora(2026, 11, 9, 18):
+            resposta = self.client.get(reverse('admin_dashboard:presenca_lista'), {'data': '2026-11-09'})
+
+        html = resposta.content.decode()
+        self.assertContains(resposta, 'Selecionar todas sem presença')
+        self.assertContains(resposta, 'Marcar presença das selecionadas')
+        self.assertIn(f'value="{self.bia.pk}:{self.turma_a.pk}:2026-11-09"', html)
+        self.assertIn(f'value="{self.cris.pk}:{self.turma_a.pk}:2026-11-09"', html)
+        self.assertNotIn(f'value="{self.ana.pk}:{self.turma_a.pk}:2026-11-09"', html)
+
+    def test_aula_com_todas_presentes_nao_oferece_selecionar_todas(self):
+        for aluna in (self.ana, self.bia, self.cris):
+            Presenca.objects.create(aluna=aluna, turma=self.turma_a, data=SEG_09)
+
+        with agora(2026, 11, 9, 18):
+            resposta = self.client.get(
+                reverse('admin_dashboard:presenca_lista'), {'data': '2026-11-09', 'turma': self.turma_a.pk})
+
+        self.assertNotContains(resposta, 'Selecionar todas sem presença')

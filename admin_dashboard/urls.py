@@ -22,6 +22,7 @@ urlpatterns = [
     path('presenca/resumo/', presenca_views.resumo, name='presenca_resumo'),
     path('presenca/aluna/<int:pk>/', presenca_views.aluna_detalhe, name='presenca_aluna'),
     path('presenca/marcar/', presenca_views.marcar_manual, name='presenca_marcar_manual'),
+    path('presenca/marcar-varias/', presenca_views.marcar_varias, name='presenca_marcar_varias'),
     path('presenca/<int:pk>/desmarcar/', presenca_views.desmarcar, name='presenca_desmarcar'),
     path('presenca/<int:pk>/restaurar/', presenca_views.restaurar, name='presenca_restaurar'),
     path('presenca/dias-sem-aula/', presenca_views.dias_sem_aula, name='presenca_dias_sem_aula'),

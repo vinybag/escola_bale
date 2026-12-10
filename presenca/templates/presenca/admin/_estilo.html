@@ -77,6 +77,15 @@
     .pr-barra { height: 10px; border-radius: 6px; background: #f3edf7; overflow: hidden; min-width: 90px; }
     .pr-barra span { display: block; height: 100%; background: #c9588a; border-radius: 6px; }
 
+    .pr-sel { flex: 0 0 1.6rem; display: flex; align-items: center; justify-content: center; margin: 0; cursor: pointer; }
+    .pr-sel input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: #6b2d8f; cursor: pointer; }
+    .pr-marcar-aula { white-space: nowrap; }
+    #form-varias { margin-bottom: 6rem; }
+    .pr-selecao { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0.75rem; width: min(720px, calc(100% - 1.5rem)); box-sizing: border-box; z-index: 1000; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.6rem 1rem; padding: 0.8rem 1.1rem; background: #4a235f; color: #fff; border-radius: 14px; box-shadow: 0 10px 30px rgba(74, 35, 95, 0.35); }
+    .pr-selecao[hidden] { display: none; }
+    .pr-selecao-botoes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .pr-selecao .pr-btn { white-space: nowrap; flex: 1 1 auto; text-align: center; }
+    .pr-selecao .pr-btn.principal { background: #fff; border-color: #fff; color: #4a235f; }
     .pr-vazio { text-align: center; color: #8a8490; padding: 2.5rem 1rem; background: #fff; border: 1px dashed #d9cbe4; border-radius: 16px; }
     .pr-turmas-tags { display: flex; gap: 0.35rem; flex-wrap: wrap; }
     .pr-tag { background: #e8d5f2; color: #6b2d8f; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
@@ -85,6 +94,8 @@
     @media (max-width: 560px) {
         .pr-filtros, .pr-filtros-resumo { grid-template-columns: 1fr; }
         .pr-linha .acoes { width: 100%; }
+        .pr-aula-topo .pr-marcar-aula { width: 100%; }
+        .pr-selecao-botoes { width: 100%; }
         .pr-linha .acoes .pr-btn, .pr-linha .acoes form { flex: 1 1 auto; }
         .pr-linha .acoes form .pr-btn { width: 100%; }
     }
