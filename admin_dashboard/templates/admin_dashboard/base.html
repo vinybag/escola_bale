@@ -1381,6 +1381,14 @@
                 </a>
 
 
+                <a
+                    href="{% url 'admin_dashboard:controle_pagamentos' %}"
+                    class="{% if 'pagamento-professoras' in request.path %}active{% endif %}"
+                >
+                    Pagamento das professoras
+                </a>
+
+
 
                 <a
                     href="{% url 'contratos_admin:lista' %}"

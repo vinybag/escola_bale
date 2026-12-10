@@ -1,6 +1,7 @@
 from django.urls import path
 from . import views
 from presenca import admin_views as presenca_views
+from pagamentos import views_controle as pagamentos_views_controle
 
 app_name = 'admin_dashboard'
 
@@ -123,6 +124,11 @@ urlpatterns = [
     path('professores/<int:pk>/editar/', views.professor_editar, name='professor_editar'),
     path('professores/<int:pk>/transformar-em-aluna/',views.professor_transformar_em_aluna,name='professor_transformar_em_aluna'),
     path('professores/<int:pk>/excluir/', views.professor_excluir, name='professor_excluir'),
+
+    # Controle de pagamento da professora (admin) e a tela dela
+    path('pagamento-professoras/', pagamentos_views_controle.controle_pagamentos, name='controle_pagamentos'),
+    path('professor/pagamentos/', pagamentos_views_controle.professor_pagamentos, name='professor_pagamentos'),
+    path('professor/pagamentos/<int:pk>/', pagamentos_views_controle.professor_pagamento_detalhe, name='professor_pagamento_detalhe'),
 
     # Professor
     path('professor/dashboard/', views.professor_dashboard, name='professor_dashboard'),

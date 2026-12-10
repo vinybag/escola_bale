@@ -364,6 +364,9 @@
                 <a href="{% url 'admin_dashboard:professor_agendamentos' %}" class="{% if 'agendamentos' in request.path %}active{% endif %}">
                     Agendamentos
                 </a>
+                <a href="{% url 'admin_dashboard:professor_pagamentos' %}" class="{% if '/professor/pagamentos' in request.path %}active{% endif %}">
+                    Pagamento das aulas
+                </a>
                 <a href="/pagamentos/mensalidades/" class="{% if '/pagamentos/mensalidades/' in request.path %}active{% endif %}">
                     Mensalidades
                 </a>

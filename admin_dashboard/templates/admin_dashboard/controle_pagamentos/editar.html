@@ -1,0 +1,219 @@
+{% extends 'admin_dashboard/base.html' %}
+
+{% block title %}Pagamento das professoras{% endblock %}
+
+{% block extra_css %}
+<style>
+    .cp-filtros { background: #fff; padding: 1.25rem; border-radius: 12px; margin-bottom: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .cp-filtros form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 1rem; align-items: end; }
+    .cp-filtros label, .cp-label { display: block; margin-bottom: 0.5rem; font-weight: 600; color: #4a235f; }
+    .cp-campo { width: 100%; padding: 0.75rem; border: 1px solid #d8c7e3; border-radius: 6px; font-size: 1rem; background: #fff; box-sizing: border-box; }
+
+    .cp-situacao { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; background: #fff; border: 1px solid #ece3f2; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+    .cp-situacao strong { color: #4a235f; }
+    .cp-selo { display: inline-block; padding: 0.3rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+    .cp-selo.rascunho { background: #fff4db; color: #9a6700; }
+    .cp-selo.enviado { background: #e6f4ea; color: #2d6a4f; }
+
+    .cp-tabela { background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); padding: 0.5rem 1rem 1rem; }
+    .cp-tabela table { width: 100%; border-collapse: collapse; }
+    .cp-tabela th { text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: #6b2d8f; padding: 0.9rem 0.6rem 0.6rem; border-bottom: 1px solid #ece3f2; }
+    .cp-tabela td { padding: 0.75rem 0.6rem; border-bottom: 1px solid #f3edf7; vertical-align: middle; color: #35203f; }
+    .cp-tabela th.num, .cp-tabela td.num { text-align: right; }
+    .cp-nome { font-weight: 600; }
+    .cp-tambem { display: block; font-size: 0.78rem; color: #7a6c80; font-weight: 400; margin-top: 0.15rem; }
+    .cp-valor { width: 8.5rem; max-width: 100%; padding: 0.55rem 0.7rem; border: 1px solid #d8c7e3; border-radius: 6px; font-size: 1rem; text-align: right; background: #fff; box-sizing: border-box; }
+    .cp-valor.editado { border-color: #6b2d8f; background: #faf5fc; }
+    .cp-badge { display: inline-block; padding: 0.25rem 0.65rem; border-radius: 20px; font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
+    .cp-badge.pago { background: #e6f4ea; color: #2d6a4f; }
+    .cp-badge.pendente { background: #fff4db; color: #9a6700; }
+    .cp-badge.atrasado { background: #fdecec; color: #b42318; }
+    .cp-badge.cancelado { background: #f3edf7; color: #7a5c8f; }
+    .cp-badge.sem { background: #eef0f3; color: #5b6470; }
+
+    .cp-total { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem 1rem; margin-top: 1rem; padding: 1rem 0.6rem 0; border-top: 2px solid #4a235f; }
+    .cp-total span { color: #4a235f; font-weight: 600; }
+    .cp-total strong { color: #35203f; font-size: 1.5rem; }
+
+    .cp-acoes { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+    .cp-acoes .btn { white-space: nowrap; flex: 1 1 auto; text-align: center; }
+    .cp-btn-claro { background: #fff; color: #6b2d8f; border: 1px solid #6b2d8f; }
+    .cp-btn-claro:hover { background: #6b2d8f; color: #fff; }
+    .cp-aviso { color: #7a6c80; font-size: 0.9rem; margin-top: 0.75rem; min-height: 1.2em; }
+    .cp-vazio { text-align: center; color: #7a6c80; padding: 2rem 1rem; }
+
+    @media (max-width: 700px) {
+        .cp-filtros form { grid-template-columns: 1fr; }
+        .cp-valor { width: 100%; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2>Pagamento das professoras</h2>
+    <p>Quanto a escola paga a quem dá aula em cada turma, com os valores das mensalidades do mês.</p>
+</div>
+
+<div class="cp-filtros">
+    <form method="get">
+        <div>
+            <label for="cp-turma">Turma</label>
+            <select id="cp-turma" name="turma" class="cp-campo" required>
+                <option value="">Escolha a turma…</option>
+                {% for t in turmas %}
+                    <option value="{{ t.pk }}" {% if turma and turma.pk == t.pk %}selected{% endif %}>{{ t.nome }}{% if t.professor_responsavel %} — {{ t.professor_responsavel.get_full_name|default:t.professor_responsavel.username }}{% endif %}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="cp-mes">Mês</label>
+            <input id="cp-mes" type="month" name="mes" value="{{ mes_valor }}" class="cp-campo" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Abrir</button>
+    </form>
+</div>
+
+{% if turma %}
+    <div class="cp-situacao">
+        <div>
+            <strong>{{ turma.nome }}</strong> · {{ mes_nome }}<br>
+            <small>
+                {% if professora %}Professora: {{ professora.get_full_name|default:professora.username }}
+                {% else %}Esta turma ainda não tem professora responsável (vincule uma na turma para poder enviar).{% endif %}
+            </small>
+        </div>
+        <div>
+            {% if controle.enviado %}
+                <span class="cp-selo enviado">Enviado em {{ controle.enviado_em|date:"d/m/Y \à\s H:i" }}</span>
+            {% else %}
+                <span class="cp-selo rascunho">Ainda não enviado — a professora não vê</span>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if linhas %}
+    <form method="post" id="cp-form">
+        {% csrf_token %}
+        <input type="hidden" name="turma" value="{{ turma.pk }}">
+        <input type="hidden" name="mes" value="{{ mes_valor }}">
+
+        <div class="cp-tabela">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Aluna</th>
+                        <th>Mensalidade</th>
+                        <th class="num">Mensalidade (R$)</th>
+                        <th class="num">Valor a pagar (R$)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for l in linhas %}
+                    <tr data-nome="{{ l.nome }}">
+                        <td class="cp-nome">
+                            {{ l.nome }}
+                            {% if l.tambem %}<span class="cp-tambem">Também faz: {{ l.tambem|join:", " }}</span>{% endif %}
+                        </td>
+                        <td>
+                            <span class="cp-badge {{ l.situacao }}">{% if l.situacao == 'pago' %}Paga{% elif l.situacao == 'pendente' %}Pendente{% elif l.situacao == 'atrasado' %}Atrasada{% elif l.situacao == 'cancelado' %}Cancelada{% else %}Sem mensalidade{% endif %}</span>
+                        </td>
+                        <td class="num">{{ l.mensalidade_txt }}</td>
+                        <td class="num">
+                            <input type="text" inputmode="decimal" autocomplete="off"
+                                   class="cp-valor {% if l.editado %}editado{% endif %}"
+                                   name="valor_{{ l.aluna.pk }}" value="{{ l.valor_txt }}"
+                                   data-mensalidade="{{ l.mensalidade_num }}"
+                                   placeholder="{{ l.mensalidade_num|default:'0,00' }}"
+                                   aria-label="Valor a pagar de {{ l.nome }}">
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <div class="cp-total">
+                <span>Total a pagar à professora</span>
+                <strong id="cp-total">{{ total_txt }}</strong>
+            </div>
+        </div>
+
+        <p class="cp-aviso" style="margin-bottom: 0;">
+            Os acertos valem só para este controle: a mensalidade e o Pix da família não mudam.
+            Apague o valor de uma linha para voltar ao da mensalidade.
+        </p>
+
+        <div class="cp-acoes">
+            <button type="submit" name="acao" value="salvar" class="btn btn-primary">Salvar valores</button>
+            <button type="submit" name="acao" value="enviar" class="btn cp-btn-claro"
+                    onclick="return confirm('{% if controle.enviado %}Atualizar o que a professora vê com estes valores?{% else %}Enviar este controle para a professora? Ela passa a vê-lo com estes valores.{% endif %}');">
+                {% if controle.enviado %}Atualizar o que a professora vê{% else %}Enviar para a professora{% endif %}
+            </button>
+            {% if controle.enviado %}
+                <button type="submit" name="acao" value="retirar" class="btn cp-btn-claro"
+                        onclick="return confirm('A professora deixará de ver este controle. Continuar?');">Retirar da professora</button>
+            {% endif %}
+            <button type="button" class="btn cp-btn-claro" onclick="baixarPDF()">Baixar PDF</button>
+            <button type="button" class="btn cp-btn-claro" onclick="baixarPNG()">Baixar PNG</button>
+        </div>
+        <p class="cp-aviso" id="avisoExportacao"></p>
+    </form>
+    {% else %}
+        <div class="cp-tabela"><p class="cp-vazio">Nenhuma aluna ativa nesta turma.</p></div>
+    {% endif %}
+{% else %}
+    <div class="cp-tabela"><p class="cp-vazio">Escolha a turma e o mês para ver as alunas e os valores.</p></div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if turma and linhas %}
+{% include 'admin_dashboard/controle_pagamentos/_exportar.html' %}
+<script>
+(function () {
+    function ler(texto) {
+        texto = (texto || '').replace(/R\$|\s/g, '');
+        if (!texto) { return null; }
+        if (texto.indexOf(',') !== -1) { texto = texto.replace(/\./g, '').replace(',', '.'); }
+        var n = parseFloat(texto);
+        return isNaN(n) || n < 0 ? null : n;
+    }
+
+    function valorDaLinha(campo) {
+        var digitado = ler(campo.value);
+        if (digitado !== null) { return digitado; }
+        var original = ler(campo.getAttribute('data-mensalidade'));
+        return original === null ? 0 : original;
+    }
+
+    var campos = Array.prototype.slice.call(document.querySelectorAll('.cp-valor'));
+
+    function somar() {
+        var soma = 0;
+        campos.forEach(function (c) {
+            soma += valorDaLinha(c);
+            var original = ler(c.getAttribute('data-mensalidade'));
+            var digitado = ler(c.value);
+            c.classList.toggle('editado', digitado !== null && digitado !== original);
+        });
+        document.getElementById('cp-total').textContent =
+            'R$ ' + soma.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    campos.forEach(function (c) { c.addEventListener('input', somar); });
+    somar();
+
+    window.dadosExportacao = function () {
+        return {
+            modalidade: '{{ turma.nome|escapejs }}',
+            mes: '{{ mes_nome|escapejs }}',
+            mesCodigo: '{{ mes_valor }}', mesCurto: '{{ mes_curto }}',
+            linhas: campos.map(function (c) {
+                return { nome: c.closest('tr').getAttribute('data-nome'), valor: valorDaLinha(c) };
+            })
+        };
+    };
+})();
+</script>
+{% endif %}
+{% endblock %}

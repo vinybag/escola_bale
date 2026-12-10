@@ -177,3 +177,45 @@ class WhatsAppMensagemRecebida(models.Model):
 
     def __str__(self):
         return f'{self.telefone} - {self.get_status_display()}'
+
+
+class ControlePagamento(models.Model):
+    """
+    Controle do que a escola paga a quem dá aula numa turma, em um mês.
+
+    As alunas e os valores vêm das mensalidades do mês; os acertos feitos pela administração
+    ficam em AjusteControlePagamento e valem SÓ para este controle (a cobrança da família não
+    muda). A professora só enxerga o controle depois de "enviado", e vê a cópia que foi enviada.
+    """
+
+    turma = models.ForeignKey('usuarios.Turma', on_delete=models.CASCADE, related_name='controles_pagamento')
+    mes_referencia = models.DateField(verbose_name='Mês de referência', help_text='Sempre o dia 1 do mês.')
+    enviado = models.BooleanField(default=False, verbose_name='Enviado para a professora')
+    enviado_em = models.DateTimeField(null=True, blank=True)
+    # Cópia do que a professora vê: [{"nome": "...", "valor": "250.00"}, ...]
+    enviado_linhas = models.JSONField(default=list, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Controle de pagamento da professora'
+        verbose_name_plural = 'Controles de pagamento das professoras'
+        unique_together = ('turma', 'mes_referencia')
+        ordering = ['-mes_referencia', 'turma__nome']
+
+    def __str__(self):
+        return f'{self.turma} · {self.mes_referencia:%m/%Y}'
+
+
+class AjusteControlePagamento(models.Model):
+    """Valor acertado pela administração para uma aluna em um controle (substitui o da mensalidade)."""
+
+    controle = models.ForeignKey(ControlePagamento, on_delete=models.CASCADE, related_name='ajustes')
+    aluna = models.ForeignKey(Aluna, on_delete=models.CASCADE, related_name='+')
+    valor = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        unique_together = ('controle', 'aluna')
+
+    def __str__(self):
+        return f'{self.aluna} · {self.valor}'

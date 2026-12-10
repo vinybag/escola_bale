@@ -1,0 +1,36 @@
+{% extends 'admin_dashboard/base_professor.html' %}
+
+{% block title %}Pagamentos{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 style="color: #4a235f; margin-bottom: 0.35rem;">Pagamentos</h2>
+    <p style="color: #6c757d; margin: 0;">Os valores que a escola enviou para você, por turma e mês.</p>
+</div>
+
+<style>
+    .pp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 1rem; }
+    .pp-card { background: #fff; border: 1px solid #ece3f2; border-radius: 14px; padding: 1.25rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .pp-card h3 { margin: 0 0 0.25rem 0; color: #35203f; font-size: 1.05rem; }
+    .pp-card p { margin: 0 0 0.75rem 0; color: #7a6c80; font-size: 0.92rem; }
+    .pp-total { color: #35203f; font-size: 1.35rem; font-weight: 700; margin-bottom: 0.9rem; }
+    .pp-card a { display: inline-block; background: #6b2d8f; color: #fff; text-decoration: none; padding: 0.6rem 1.1rem; border-radius: 8px; font-weight: 600; white-space: nowrap; }
+    .pp-card a:hover { background: #4a235f; }
+    .pp-vazio { background: #fff; border-radius: 12px; padding: 2rem 1rem; text-align: center; color: #7a6c80; border: 1px solid #ece3f2; }
+</style>
+
+{% if itens %}
+    <div class="pp-cards">
+        {% for item in itens %}
+            <div class="pp-card">
+                <h3>{{ item.controle.turma.nome }}</h3>
+                <p>{{ item.mes_nome|capfirst }} · enviado em {{ item.controle.enviado_em|date:"d/m/Y" }}</p>
+                <div class="pp-total">{{ item.total_txt }}</div>
+                <a href="{% url 'admin_dashboard:professor_pagamento_detalhe' item.controle.pk %}">Ver detalhes</a>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="pp-vazio">Nenhum pagamento enviado ainda.</div>
+{% endif %}
+{% endblock %}

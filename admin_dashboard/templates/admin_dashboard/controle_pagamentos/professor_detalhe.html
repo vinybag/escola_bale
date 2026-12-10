@@ -1,0 +1,60 @@
+{% extends 'admin_dashboard/base_professor.html' %}
+{% load l10n %}
+
+{% block title %}Pagamento — {{ turma.nome }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 style="color: #4a235f; margin-bottom: 0.35rem;">{{ turma.nome }}</h2>
+    <p style="color: #6c757d; margin: 0;">{{ mes_nome|capfirst }} · enviado em {{ controle.enviado_em|date:"d/m/Y \à\s H:i" }}</p>
+</div>
+
+<style>
+    .pd-tabela { background: #fff; border-radius: 12px; border: 1px solid #ece3f2; box-shadow: 0 2px 10px rgba(0,0,0,0.05); padding: 0.5rem 1rem 1rem; }
+    .pd-tabela table { width: 100%; border-collapse: collapse; }
+    .pd-tabela th { text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: #6b2d8f; padding: 0.9rem 0.6rem 0.6rem; border-bottom: 1px solid #ece3f2; }
+    .pd-tabela td { padding: 0.75rem 0.6rem; border-bottom: 1px solid #f3edf7; color: #35203f; }
+    .pd-tabela th.num, .pd-tabela td.num { text-align: right; white-space: nowrap; }
+    .pd-total { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem 1rem; margin-top: 1rem; padding: 1rem 0.6rem 0; border-top: 2px solid #4a235f; }
+    .pd-total span { color: #4a235f; font-weight: 600; }
+    .pd-total strong { color: #35203f; font-size: 1.5rem; }
+    .pd-acoes { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+    .pd-acoes button, .pd-acoes a { flex: 1 1 auto; text-align: center; white-space: nowrap; padding: 0.7rem 1.2rem; border-radius: 8px; font-weight: 600; cursor: pointer; text-decoration: none; font-size: 1rem; background: #fff; color: #6b2d8f; border: 1px solid #6b2d8f; }
+    .pd-acoes button:hover, .pd-acoes a:hover { background: #6b2d8f; color: #fff; }
+    .pd-aviso { color: #7a6c80; font-size: 0.9rem; margin-top: 0.75rem; min-height: 1.2em; }
+</style>
+
+<div class="pd-tabela">
+    <table>
+        <thead><tr><th>Aluna</th><th class="num">Valor</th></tr></thead>
+        <tbody>
+            {% for l in linhas %}
+                <tr data-nome="{{ l.nome }}" data-valor="{{ l.valor|unlocalize }}">
+                    <td>{{ l.nome }}</td>
+                    <td class="num">R$ {{ l.valor_txt }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="2">Nenhuma aluna neste controle.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <div class="pd-total"><span>Total</span><strong>{{ total_txt }}</strong></div>
+</div>
+
+<div class="pd-acoes">
+    <button type="button" onclick="baixarPDF()">Baixar PDF</button>
+    <button type="button" onclick="baixarPNG()">Baixar PNG</button>
+    <a href="{% url 'admin_dashboard:professor_pagamentos' %}">Voltar</a>
+</div>
+<p class="pd-aviso" id="avisoExportacao"></p>
+
+{% include 'admin_dashboard/controle_pagamentos/_exportar.html' %}
+<script>
+window.dadosExportacao = function () {
+    var linhas = Array.prototype.map.call(document.querySelectorAll('.pd-tabela tbody tr[data-nome]'), function (tr) {
+        return { nome: tr.getAttribute('data-nome'), valor: parseFloat(tr.getAttribute('data-valor')) };
+    });
+    return { modalidade: '{{ turma.nome|escapejs }}', mes: '{{ mes_nome|escapejs }}', mesCodigo: '{{ mes_valor }}', mesCurto: '{{ mes_curto }}', linhas: linhas };
+};
+</script>
+{% endblock %}

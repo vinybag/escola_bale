@@ -1,0 +1,122 @@
+{# PDF/PNG do controle, no visual Bailah (rosa). Cada página define window.dadosExportacao(). #}
+<style>
+    .bailah-export {
+        position: fixed; top: 0; left: -9999px; width: 720px; background: #ffffff;
+        font-family: 'Jost', 'Segoe UI', Arial, sans-serif; color: #1c1a1a;
+    }
+    .bailah-export .ex-topo { background: #ddc0c5; padding: 40px 44px 34px; text-align: center; }
+    .bailah-export .ex-topo h1 {
+        font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; letter-spacing: 0.12em;
+        font-size: 46px; margin: 0; line-height: 1; color: #1c1a1a;
+    }
+    .bailah-export .ex-sub { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; color: #fff; font-size: 20px; margin-top: 4px; }
+    .bailah-export .ex-rotulo { font-size: 12px; letter-spacing: 0.08em; opacity: 0.6; margin-top: 14px; }
+    .bailah-export .ex-corpo { padding: 32px 44px 40px; }
+    .bailah-export table { width: 100%; border-collapse: collapse; }
+    .bailah-export thead th { text-align: left; font-size: 12px; letter-spacing: 0.08em; opacity: 0.55; font-weight: 500; padding: 0 8px 10px; border-bottom: 1px solid #ddc0c5; }
+    .bailah-export th.num, .bailah-export td.num { text-align: right; white-space: nowrap; }
+    .bailah-export td.mes { white-space: nowrap; }
+    .bailah-export tbody td { padding: 12px 8px; border-bottom: 1px solid #f1e5e7; font-size: 15px; }
+    .bailah-export tfoot td { padding: 18px 8px 4px; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 22px; border-top: 2px solid #1c1a1a; }
+    .bailah-export .ex-data { margin-top: 24px; font-size: 11px; opacity: 0.4; text-align: right; }
+</style>
+
+<div id="bailahExport" class="bailah-export" aria-hidden="true">
+    <div class="ex-topo">
+        <h1>BAILAH</h1>
+        <div class="ex-sub">Corpo e Cia</div>
+        <div class="ex-rotulo" id="exRotulo"></div>
+    </div>
+    <div class="ex-corpo">
+        <table>
+            <thead><tr><th>Aluna</th><th>Modalidade</th><th>Mês</th><th class="num">Valor</th></tr></thead>
+            <tbody id="exCorpo"></tbody>
+            <tfoot><tr><td colspan="3">Total</td><td class="num" id="exTotal" style="white-space: nowrap;"></td></tr></tfoot>
+        </table>
+        <div class="ex-data" id="exData"></div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script>
+(function () {
+    function moeda(n) {
+        return 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function texto(el, valor) { el.textContent = valor; return el; }
+
+    async function capturar() {
+        var dados = window.dadosExportacao();
+        var corpo = document.getElementById('exCorpo');
+        corpo.innerHTML = '';
+        var soma = 0;
+
+        dados.linhas.forEach(function (linha) {
+            var tr = document.createElement('tr');
+            var celulas = [linha.nome, dados.modalidade, dados.mesCurto || dados.mes, moeda(linha.valor)];
+            celulas.forEach(function (c, i) {
+                var td = texto(document.createElement('td'), c);
+                if (i === 3) { td.className = 'num'; }
+                if (i === 2) { td.className = 'mes'; }
+                tr.appendChild(td);
+            });
+            corpo.appendChild(tr);
+            soma += linha.valor;
+        });
+
+        texto(document.getElementById('exRotulo'), 'pagamento da professora · ' + dados.modalidade + ' · ' + dados.mes);
+        texto(document.getElementById('exTotal'), moeda(soma));
+        texto(document.getElementById('exData'), 'gerado em ' + new Date().toLocaleDateString('pt-BR'));
+
+        var el = document.getElementById('bailahExport');
+        el.style.left = '0px';
+        el.style.zIndex = '-1';
+        try {
+            return await html2canvas(el, { scale: 2, backgroundColor: '#ffffff' });
+        } finally {
+            el.style.left = '-9999px';
+        }
+    }
+
+    function nomeArquivo(extensao) {
+        var d = window.dadosExportacao();
+        var base = ('bailah-pagamentos-' + d.modalidade + '-' + d.mesCodigo)
+            .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').toLowerCase();
+        return base + '.' + extensao;
+    }
+
+    function aviso(msg) {
+        var el = document.getElementById('avisoExportacao');
+        if (el) { el.textContent = msg; }
+    }
+
+    window.baixarPNG = async function () {
+        if (!window.dadosExportacao().linhas.length) { aviso('Nenhuma aluna para baixar.'); return; }
+        aviso('Gerando imagem...');
+        try {
+            var canvas = await capturar();
+            var a = document.createElement('a');
+            a.href = canvas.toDataURL('image/png');
+            a.download = nomeArquivo('png');
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            aviso('');
+        } catch (e) { aviso('Não foi possível gerar a imagem.'); }
+    };
+
+    window.baixarPDF = async function () {
+        if (!window.dadosExportacao().linhas.length) { aviso('Nenhuma aluna para baixar.'); return; }
+        aviso('Gerando PDF...');
+        try {
+            var canvas = await capturar();
+            var largura = 210;
+            var altura = (canvas.height * largura) / canvas.width;
+            var pdf = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: [largura, altura] });
+            pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, largura, altura);
+            pdf.save(nomeArquivo('pdf'));
+            aviso('');
+        } catch (e) { aviso('Não foi possível gerar o PDF.'); }
+    };
+})();
+</script>
