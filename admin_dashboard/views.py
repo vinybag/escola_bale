@@ -3236,6 +3236,22 @@ def professor_avisos(request):
         }
     )
 
+def _guardar_telefone_da_professora(user, telefone):
+    """
+    Telefone da professora (é por ele que os avisos por WhatsApp chegam até ela).
+    Quem ainda não tem perfil ganha um, sem virar "responsável" nas listas de famílias.
+    """
+    from usuarios.models import Perfil
+
+    perfil, criado = Perfil.objects.get_or_create(
+        user=user, defaults={'telefone': telefone, 'is_responsavel': False},
+    )
+
+    if not criado and (perfil.telefone or '') != telefone:
+        perfil.telefone = telefone
+        perfil.save(update_fields=['telefone'])
+
+
 @login_required
 def professor_criar(request):
     """Criar novo professor (apenas para admin)"""
@@ -3252,6 +3268,14 @@ def professor_criar(request):
         email = request.POST.get('email')
         senha = request.POST.get('senha')
         turmas_ids = request.POST.getlist('turmas')
+
+        from usuarios.telefone import formatar_telefone
+
+        try:
+            telefone = formatar_telefone(request.POST.get('telefone'))
+        except ValueError:
+            messages.error(request, 'Telefone inválido. Use o DDD e o número, por exemplo (11) 99999-0000.')
+            return redirect('admin_dashboard:professor_criar')
         
         # Validações
         if not nome or not email or not senha:
@@ -3284,6 +3308,8 @@ def professor_criar(request):
         # Adiciona ao grupo Professores
         grupo, _ = Group.objects.get_or_create(name='Professores')
         user.groups.add(grupo)
+
+        _guardar_telefone_da_professora(user, telefone)
         
         # Vincula as turmas selecionadas
         for turma_id in turmas_ids:
@@ -3318,7 +3344,7 @@ def professores_list(request):
     professores = (
         User.objects
         .filter(groups__name='Professores')
-        .select_related('aluna_vinculada')
+        .select_related('aluna_vinculada', 'perfil')
         .annotate(total_turmas=Count('turmas_ministradas'))
         .order_by('first_name')
     )
@@ -3341,6 +3367,14 @@ def professor_editar(request, pk):
     
     if request.method == 'POST':
         # Atualiza dados básicos
+        from usuarios.telefone import formatar_telefone
+
+        try:
+            telefone = formatar_telefone(request.POST.get('telefone'))
+        except ValueError:
+            messages.error(request, 'Telefone inválido. Use o DDD e o número, por exemplo (11) 99999-0000.')
+            return redirect('admin_dashboard:professor_editar', pk=professor.pk)
+
         professor.first_name = request.POST.get('nome')
         professor.email = request.POST.get('email')
         
@@ -3354,6 +3388,7 @@ def professor_editar(request, pk):
                 messages.error(request, 'A senha deve ter no mínimo 6 caracteres!')
         
         professor.save()
+        _guardar_telefone_da_professora(professor, telefone)
         
         # Atualiza turmas vinculadas
         turmas_ids = request.POST.getlist('turmas')
@@ -3370,8 +3405,11 @@ def professor_editar(request, pk):
     turmas_disponiveis = Turma.objects.filter(ativa=True).order_by('nome')
     turmas_vinculadas = professor.turmas_ministradas.all()
     
+    perfil = getattr(professor, 'perfil', None)
+
     context = {
         'professor': professor,
+        'telefone': (perfil.telefone if perfil else '') or '',
         'turmas_disponiveis': turmas_disponiveis,
         'turmas_vinculadas': turmas_vinculadas,
     }

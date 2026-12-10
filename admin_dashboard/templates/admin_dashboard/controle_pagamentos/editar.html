@@ -51,6 +51,14 @@
     .cp-opcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 0.4rem 1rem; }
     .cp-opcoes label { display: flex; align-items: center; gap: 0.5rem; font-weight: 500; margin: 0; color: #35203f; cursor: pointer; }
     .cp-opcoes input { width: 1.1rem; height: 1.1rem; flex: none; accent-color: #6b2d8f; }
+    .cp-resumo { background: #fff; border: 2px solid #4a235f; border-radius: 12px; padding: 1rem 1.25rem; margin: 1.25rem 0 0; }
+    .cp-resumo h3 { margin: 0 0 0.75rem 0; color: #4a235f; font-size: 1.05rem; }
+    .cp-resumo-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 0.25rem 1rem; padding: 0.4rem 0; border-bottom: 1px solid #f3edf7; color: #35203f; flex-wrap: wrap; }
+    .cp-resumo-linha strong { white-space: nowrap; }
+    .cp-resumo-sep { margin-top: 0.75rem; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: #6b2d8f; font-weight: 600; }
+    .cp-resumo-total { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.25rem 1rem; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 2px solid #4a235f; color: #4a235f; font-weight: 700; }
+    .cp-resumo-total strong { font-size: 1.6rem; color: #35203f; white-space: nowrap; }
+
     .cp-secao { margin-bottom: 1.5rem; }
     .cp-secao-titulo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; margin: 0 0 0.5rem 0.25rem; }
     .cp-secao-titulo h3 { margin: 0; color: #4a235f; font-size: 1.1rem; }
@@ -113,7 +121,7 @@
         {% endif %}
 
         {% for sec in secoes %}
-        <div class="cp-secao" data-turma="{{ sec.turma.nome }}">
+        <div class="cp-secao" data-turma="{{ sec.turma.nome }}" data-prof="{{ sec.chave_professora }}" data-indice="{{ forloop.counter0 }}">
             <div class="cp-situacao">
                 <div>
                     <strong>{{ sec.turma.nome }}</strong>{% if not varias %} · {{ mes_nome }}{% endif %}<br>
@@ -177,6 +185,20 @@
             {% endif %}
         </div>
         {% endfor %}
+
+        {% if varias %}
+        <div class="cp-resumo" id="cp-resumo">
+            <h3>Conferência final · {{ mes_nome }}</h3>
+            {% for sec in secoes %}
+                <div class="cp-resumo-linha"><span>{{ sec.turma.nome }}</span><strong data-resumo-turma="{{ forloop.counter0 }}">{{ sec.total_txt }}</strong></div>
+            {% endfor %}
+            {% for prof in resumo_professoras %}
+                {% if forloop.first %}<div class="cp-resumo-sep">Por professora</div>{% endif %}
+                <div class="cp-resumo-linha"><span>{{ prof.nome }}</span><strong data-resumo-prof="{{ prof.chave }}">{{ prof.total_txt }}</strong></div>
+            {% endfor %}
+            <div class="cp-resumo-total"><span>Total de todas as turmas</span><strong id="cp-total-final">{{ total_geral_txt }}</strong></div>
+        </div>
+        {% endif %}
 
         <p class="cp-aviso" style="margin-bottom: 0;">
             Os acertos valem só para este controle: a mensalidade e o Pix da família não mudam.
@@ -242,6 +264,7 @@ document.querySelectorAll('.cp-marcar-todas').forEach(function (botao) {
 
     function somar() {
         var geral = 0;
+        var porProfessora = {};
         secoes.forEach(function (secao) {
             var soma = 0;
             secao.querySelectorAll('.cp-valor').forEach(function (c) {
@@ -252,8 +275,18 @@ document.querySelectorAll('.cp-marcar-todas').forEach(function (botao) {
             });
             var alvo = secao.querySelector('.cp-subtotal-valor');
             if (alvo) { alvo.textContent = moeda(soma); }
+            var linhaResumo = document.querySelector('[data-resumo-turma="' + secao.getAttribute('data-indice') + '"]');
+            if (linhaResumo) { linhaResumo.textContent = moeda(soma); }
+            var chave = secao.getAttribute('data-prof');
+            porProfessora[chave] = (porProfessora[chave] || 0) + soma;
             geral += soma;
         });
+        Object.keys(porProfessora).forEach(function (chave) {
+            var el = document.querySelector('[data-resumo-prof="' + chave + '"]');
+            if (el) { el.textContent = moeda(porProfessora[chave]); }
+        });
+        var final = document.getElementById('cp-total-final');
+        if (final) { final.textContent = moeda(geral); }
         var total = document.getElementById('cp-total-geral');
         if (total) { total.textContent = moeda(geral); }
     }

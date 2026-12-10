@@ -113,6 +113,19 @@ def controle_pagamentos(request):
         })
 
     geral = sum((s['total'] for s in secoes), cp.Decimal('0.00'))
+    por_professora = {}
+    for sec in secoes:
+        chave = sec['turma'].professor_responsavel_id or 0
+        item = por_professora.setdefault(chave, {
+            'chave': chave,
+            'nome': (sec['professora'].get_full_name() or sec['professora'].username) if sec['professora'] else 'Sem professora responsável',
+            'total': cp.Decimal('0.00'),
+        })
+        item['total'] += sec['total']
+        sec['chave_professora'] = chave
+    resumo_professoras = [
+        {**i, 'total_txt': cp.formatar_moeda(i['total'])} for i in por_professora.values()
+    ]
     grupos = {}
     for turma in _turmas():
         grupos.setdefault(turma.professor_responsavel, []).append(turma)
@@ -125,6 +138,7 @@ def controle_pagamentos(request):
         ],
         'escolhidas_ids': {t.pk for t in escolhidas},
         'secoes': secoes,
+        'resumo_professoras': resumo_professoras if len(resumo_professoras) > 1 else [],
         'varias': len(secoes) > 1,
         'total_geral_txt': cp.formatar_moeda(geral),
         'algum_enviado': any(s['controle'].enviado for s in secoes),

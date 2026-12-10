@@ -468,3 +468,120 @@ class VariasTurmasTests(Base):
 
         self.assertContains(resposta, 'total de todas as turmas: R$ 350,00')
         self.assertContains(resposta, 'Ginástica Adulto')
+
+
+class ConferenciaFinalTests(VariasTurmasTests):
+    def test_bloco_final_soma_todas_as_turmas(self):
+        resposta = self.abrir(self.gin, self.gin2)
+
+        self.assertContains(resposta, 'Conferência final')
+        self.assertContains(resposta, 'id="cp-total-final">R$ 350,00')
+        self.assertContains(resposta, 'data-resumo-turma="0"')
+        self.assertContains(resposta, 'data-resumo-turma="1"')
+        self.assertNotContains(resposta, 'Por professora')  # só uma professora: não repete
+
+    def test_com_professoras_diferentes_mostra_o_total_de_cada_uma(self):
+        self.aluna('Dani', turmas=[self.bale], valor='80')
+
+        resposta = self.abrir(self.gin, self.gin2, self.bale)
+
+        self.assertContains(resposta, 'Por professora')
+        self.assertContains(resposta, 'R$ 430,00')  # total geral: 350 + 80
+        self.assertContains(resposta, 'R$ 80,00')
+
+    def test_uma_turma_so_nao_mostra_o_bloco(self):
+        self.assertNotContains(self.abrir(self.gin), 'Conferência final')
+
+
+@ESTATICOS
+class TelefoneProfessoraTests(TestCase):
+    def setUp(self):
+        grupo, _ = Group.objects.get_or_create(name='Professores')
+        self.prof = User.objects.create_user('prof', email='p@x.com', password='x', first_name='Paula')
+        self.prof.groups.add(grupo)
+        self.admin = User.objects.create_user('adm', password='x', is_staff=True)
+        self.cliente = Client()
+        self.cliente.login(username='adm', password='x')
+
+    def editar(self, telefone, **extra):
+        dados = {'nome': 'Paula', 'email': 'p@x.com', 'telefone': telefone}
+        dados.update(extra)
+
+        return self.cliente.post(reverse('admin_dashboard:professor_editar', args=[self.prof.pk]), dados, follow=True)
+
+    def test_formatar(self):
+        from usuarios.telefone import formatar_telefone
+
+        self.assertEqual(formatar_telefone('11999990000'), '(11) 99999-0000')
+        self.assertEqual(formatar_telefone('+55 (11) 99999-0000'), '(11) 99999-0000')
+        self.assertEqual(formatar_telefone('1133334444'), '(11) 3333-4444')
+        self.assertEqual(formatar_telefone(''), '')
+        for ruim in ('123', '119999900', '(11) 89999-0000', '0199990000', 'abc1'):
+            with self.assertRaises(ValueError):
+                formatar_telefone(ruim)
+
+    def test_editar_guarda_o_telefone_e_cria_o_perfil_sem_virar_responsavel(self):
+        self.assertFalse(Perfil.objects.filter(user=self.prof).exists())
+
+        resposta = self.editar('11 99999-0000')
+
+        self.assertContains(resposta, 'atualizado com sucesso')
+        perfil = Perfil.objects.get(user=self.prof)
+        self.assertEqual(perfil.telefone, '(11) 99999-0000')
+        self.assertFalse(perfil.is_responsavel)
+
+    def test_editar_mantem_o_perfil_existente(self):
+        Perfil.objects.create(user=self.prof, telefone='(11) 90000-0000', is_responsavel=True, cpf='123')
+
+        self.editar('(21) 98888-7777')
+
+        perfil = Perfil.objects.get(user=self.prof)
+        self.assertEqual(perfil.telefone, '(21) 98888-7777')
+        self.assertTrue(perfil.is_responsavel)
+        self.assertEqual(perfil.cpf, '123')
+
+    def test_telefone_invalido_nao_salva_nada(self):
+        resposta = self.editar('123', nome='Outro Nome')
+
+        self.assertContains(resposta, 'Telefone inválido')
+        self.prof.refresh_from_db()
+        self.assertEqual(self.prof.first_name, 'Paula')
+
+    def test_tela_de_editar_mostra_o_telefone(self):
+        self.editar('11999990000')
+
+        resposta = self.cliente.get(reverse('admin_dashboard:professor_editar', args=[self.prof.pk]))
+
+        self.assertContains(resposta, 'value="(11) 99999-0000"')
+
+    def test_criar_com_telefone(self):
+        self.cliente.post(reverse('admin_dashboard:professor_criar'), {
+            'nome': 'Nova Prof', 'email': 'nova@x.com', 'senha': 'abcdef', 'telefone': '21988887777',
+        })
+
+        nova = User.objects.get(email='nova@x.com')
+        self.assertEqual(nova.perfil.telefone, '(21) 98888-7777')
+
+    def test_criar_sem_telefone_continua_funcionando(self):
+        self.cliente.post(reverse('admin_dashboard:professor_criar'), {
+            'nome': 'Sem Tel', 'email': 'sem@x.com', 'senha': 'abcdef',
+        })
+
+        self.assertTrue(User.objects.filter(email='sem@x.com', groups__name='Professores').exists())
+
+    def test_lista_avisa_quem_esta_sem_telefone(self):
+        resposta = self.cliente.get(reverse('admin_dashboard:professores_list'))
+        self.assertContains(resposta, 'sem telefone')
+
+        self.editar('11999990000')
+        self.assertContains(self.cliente.get(reverse('admin_dashboard:professores_list')), '(11) 99999-0000')
+
+    def test_aviso_de_ensaio_passa_a_alcancar_a_professora(self):
+        from calendario_avisos.envio_whatsapp import telefone_valido
+
+        self.assertIsNone(telefone_valido(self.prof))
+
+        self.editar('11999990000')
+        self.prof.refresh_from_db()
+
+        self.assertEqual(telefone_valido(User.objects.get(pk=self.prof.pk)), '5511999990000')
