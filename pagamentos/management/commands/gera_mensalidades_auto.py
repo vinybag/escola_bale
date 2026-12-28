@@ -4,6 +4,8 @@ import calendar
 from django.core.management.base import BaseCommand
 from django.db import IntegrityError
 
+from core.feriados import calculadora_da_escola
+
 from usuarios.models import Aluna
 from pagamentos.models import Mensalidade
 from precos import servico as precos_servico
@@ -41,6 +43,8 @@ class Command(BaseCommand):
         puladas_sem_valor = 0
         puladas_mes_matricula = 0
         ja_existiam = 0
+
+        ajustar_para_dia_util = calculadora_da_escola()
 
         ultimo_dia_mes = calendar.monthrange(mes_referencia.year, mes_referencia.month)[1]
 
@@ -93,7 +97,9 @@ class Command(BaseCommand):
                 continue
 
             dia_vencimento = min(aluna.dia_vencimento or 10, ultimo_dia_mes)
-            data_vencimento = date(mes_referencia.year, mes_referencia.month, dia_vencimento)
+            data_vencimento = ajustar_para_dia_util(
+                date(mes_referencia.year, mes_referencia.month, dia_vencimento)
+            )
 
             try:
                 Mensalidade.objects.create(

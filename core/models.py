@@ -42,6 +42,14 @@ class ConfiguracaoEscola(models.Model):
         verbose_name='E-mail de contato exibido no site',
     )
 
+    # Local da escola: define os feriados que adiam o vencimento das mensalidades.
+    estado = models.CharField(max_length=2, blank=True, default='', verbose_name='Estado')
+    cidade_ibge = models.PositiveIntegerField(null=True, blank=True, verbose_name='Cidade (código IBGE)')
+    feriados_municipais = models.TextField(
+        blank=True, default='', verbose_name='Feriados municipais',
+        help_text='Um por linha, no formato dd/mm Nome.',
+    )
+
     # Aparência das telas de quem tem login (famílias) e do site público.
     cor_principal = models.CharField(
         max_length=7, blank=True, default='',

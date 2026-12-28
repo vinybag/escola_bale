@@ -7481,9 +7481,29 @@ def configuracoes_site(request):
     if not request.user.is_staff:
         return redirect('home')
 
+    from core import feriados
     from core.models import ConfiguracaoEscola
 
     config = ConfiguracaoEscola.obter()
+
+    if request.method == 'POST' and request.POST.get('acao') == 'local':
+        estado = request.POST.get('estado', '')
+        cidade = request.POST.get('cidade_ibge', '')
+        municipais = request.POST.get('feriados_municipais', '').strip()
+        cidade = int(cidade) if cidade.isdigit() else None
+        try:
+            feriados.ler_feriados_municipais(municipais)
+            if estado not in feriados.UFS or not feriados.cidade_valida(cidade, estado):
+                raise ValueError('Escolha o estado e a cidade.')
+        except ValueError as erro:
+            messages.error(request, str(erro))
+        else:
+            config.estado = estado
+            config.cidade_ibge = cidade
+            config.feriados_municipais = municipais
+            config.save(update_fields=['estado', 'cidade_ibge', 'feriados_municipais'])
+            messages.success(request, 'Local e feriados salvos com sucesso!')
+        return redirect('admin_dashboard:configuracoes_site')
 
     if request.method == 'POST':
         config.subtitulo_hero = request.POST.get('subtitulo_hero', '').strip()
@@ -7503,9 +7523,22 @@ def configuracoes_site(request):
     propria = bool(config.cor_principal) and config.cor_principal not in [c for _, c in aparencia.PALETAS]
 
     return render(request, 'admin_dashboard/configuracoes/site.html', {
+        'ufs': feriados.UFS,
+        'cidades': feriados.cidades_da_uf(config.estado),
         'config': config, 'paletas': paletas, 'cor_propria_ativa': propria,
         'tem_logo': bool(config.logo_tipo), 'logo_url': f'/escola/logo/?v={config.logo_versao}',
     })
+
+
+@login_required
+def configuracoes_cidades(request, uf):
+    """Cidades de um estado, com os feriados municipais sugeridos (para o formulário)."""
+    if not request.user.is_staff:
+        return redirect('home')
+
+    from core import feriados
+
+    return JsonResponse({'cidades': feriados.cidades_da_uf(uf.upper())})
 
 
 @login_required

@@ -166,6 +166,82 @@
         </form>
     </div>
 
+    <div class="config-main" style="margin-top: 1.5rem;" id="local">
+        <h3 style="margin: 0 0 0.35rem 0; color: #4a235f;">Local e feriados</h3>
+        <p style="margin: 0 0 1.5rem 0; color: #6f6f78;">
+            Mensalidade que vence em sábado, domingo ou feriado passa para o próximo dia útil.
+            Vale para as mensalidades geradas automaticamente.
+        </p>
+
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="acao" value="local">
+
+            <div class="config-field">
+                <label for="estado">Estado</label>
+                <select name="estado" id="estado" class="config-input" required>
+                    <option value="">Selecione</option>
+                    {% for uf in ufs %}<option value="{{ uf }}" {% if uf == config.estado %}selected{% endif %}>{{ uf }}</option>{% endfor %}
+                </select>
+            </div>
+
+            <div class="config-field">
+                <label for="cidade">Cidade</label>
+                <select name="cidade_ibge" id="cidade" class="config-input" required>
+                    <option value="">Selecione</option>
+                    {% for c in cidades %}<option value="{{ c.codigo }}" {% if c.codigo == config.cidade_ibge %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}
+                </select>
+            </div>
+
+            <div class="config-field">
+                <label for="feriados">Feriados municipais</label>
+                <textarea name="feriados_municipais" id="feriados" rows="5" class="config-textarea">{{ config.feriados_municipais }}</textarea>
+                <small>Um por linha: dd/mm Nome (repete todo ano) ou dd/mm/aaaa Nome (só naquele ano).
+                    Ao trocar de cidade, a lista é preenchida com uma sugestão: confira com o calendário da prefeitura antes de salvar.
+                    Nacionais, estaduais, Carnaval, Sexta-feira Santa e Corpus Christi já são considerados.</small>
+            </div>
+
+            <button type="submit" style="background: #6b2d8f; color: white; border: none; padding: 0.85rem 1.6rem; border-radius: 10px; cursor: pointer; font-weight: 700;">Salvar local e feriados</button>
+        </form>
+        <script>
+            (function () {
+                var estado = document.getElementById('estado');
+                var cidade = document.getElementById('cidade');
+                var feriados = document.getElementById('feriados');
+                var urlBase = "{% url 'admin_dashboard:configuracoes_cidades' 'UF' %}";
+                var sugestoes = {};
+
+                estado.addEventListener('change', function () {
+                    var uf = estado.value;
+                    cidade.length = 1;
+                    feriados.value = '';
+                    if (!uf) return;
+                    fetch(urlBase.replace('UF', uf))
+                        .then(function (r) { return r.json(); })
+                        .then(function (dados) {
+                            if (estado.value !== uf) return;
+                            sugestoes = {};
+                            dados.cidades.forEach(function (c) {
+                                sugestoes[c.codigo] = c.feriados;
+                                cidade.add(new Option(c.nome, c.codigo));
+                            });
+                        });
+                });
+
+                cidade.addEventListener('change', function () {
+                    var codigo = cidade.value;
+                    if (codigo in sugestoes) { feriados.value = sugestoes[codigo]; return; }
+                    fetch(urlBase.replace('UF', estado.value))
+                        .then(function (r) { return r.json(); })
+                        .then(function (dados) {
+                            dados.cidades.forEach(function (c) { sugestoes[c.codigo] = c.feriados; });
+                            if (cidade.value === codigo) feriados.value = sugestoes[codigo] || '';
+                        });
+                });
+            })();
+        </script>
+    </div>
+
     <div class="config-main" style="margin-top: 1.5rem;" id="aparencia">
         <h3 style="margin: 0 0 0.35rem 0; color: #4a235f;">Aparência: logo e cor</h3>
         <p style="margin: 0 0 1.5rem 0; color: #6f6f78;">
