@@ -371,12 +371,12 @@
 
             <div class="mensalidade-dados">
                 <div class="mensalidade-dado">
-                    <div class="mensalidade-dado-label">Valor</div>
+                    <div class="mensalidade-dado-label">{% if mens.status_atual == 'pago' %}Valor pago{% else %}Valor{% endif %}</div>
                     <div class="mensalidade-dado-valor">
                         <span class="mensalidade-valor-principal">R$ {{ mens.valor_atualizado|floatformat:2 }}</span>
                         {% if mens.acrescimo_atraso > 0 %}
                             <span class="mensalidade-acrescimo">
-                                Original: R$ {{ mens.valor|floatformat:2 }} + Acréscimo: R$ {{ mens.acrescimo_atraso|floatformat:2 }}
+                                Original: R$ {{ mens.valor|floatformat:2 }} + Acréscimo: R$ {{ mens.acrescimo_atraso|floatformat:2 }}{% if mens.pagamento_estimado %} (estimado){% endif %}
                             </span>
                         {% endif %}
                     </div>

@@ -292,7 +292,7 @@
                     {% for mens in mensalidades %}
                     <tr style="border-top: 1px solid #eee7f3;">
                         <td style="padding: 1rem; color: #35203f;">{{ mens.mes_referencia|date:"F/Y" }}</td>
-                        <td style="padding: 1rem; color: #35203f;">R$ {{ mens.valor|floatformat:2 }}</td>
+                        <td style="padding: 1rem; color: #35203f;">R$ {{ mens.valor_atualizado|floatformat:2 }}</td>
                         <td style="padding: 1rem; color: #666;">{{ mens.data_vencimento|date:"d/m/Y" }}</td>
                         <td style="padding: 1rem;">
                             {% if mens.status == 'pago' %}

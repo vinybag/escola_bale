@@ -8,6 +8,7 @@ from .asaas_helper import AsaasAPI
 from . import cobranca as cobranca_unica
 from datetime import datetime
 from django.utils import timezone
+from decimal import Decimal
 import json
 from espetaculo.services.ingressos import confirmar_pagamento_pedido
 
@@ -18,19 +19,43 @@ ASAAS_WEBHOOK_EMAIL = "vinybag@gmail.com"
 
 # ==================== UTILITÁRIOS ====================
 
-def marcar_mensalidade_como_paga(mensalidade, forma_pagamento, comprovante):
+def marcar_mensalidade_como_paga(mensalidade, forma_pagamento, comprovante, valor_pago=None):
     if mensalidade.status != 'pago':
         mensalidade.status = 'pago'
+        # Sem o valor informado pelo Asaas, vale o total devido agora (antes de dar a baixa).
+        if valor_pago is None:
+            valor_pago = Decimal(mensalidade.valor) + mensalidade.multa_em(timezone.localdate())
+        mensalidade.valor_pago = valor_pago
         mensalidade.data_pagamento = timezone.now()
         mensalidade.forma_pagamento = forma_pagamento
         mensalidade.comprovante = comprovante
         mensalidade.save()
 
 
-def marcar_cobranca_como_paga(itens, forma_pagamento, comprovante):
+def ratear_valor_pago(itens, total):
+    """
+    Divide o total recebido num pix entre as mensalidades dele: cada uma leva o seu valor
+    e a diferença (multa) é repartida por igual. Sem total confiável, devolve {}.
+    """
+    if total is None or not itens or any(m.status == 'pago' for m in itens):
+        return {}
+
+    centavo = Decimal('0.01')
+    total = Decimal(str(total)).quantize(centavo)
+    diferenca = total - sum(Decimal(m.valor) for m in itens)
+    parte = (diferenca / len(itens)).quantize(centavo)
+    valores = {m.pk: Decimal(m.valor) + parte for m in itens}
+    valores[itens[0].pk] += total - sum(valores.values())
+    return valores
+
+
+def marcar_cobranca_como_paga(itens, forma_pagamento, comprovante, valor_total=None):
     """Baixa TODAS as mensalidades da cobrança (um único pix paga as filhas juntas)."""
+    itens = list(itens)
+    valores = ratear_valor_pago(itens, valor_total)
+
     for mensalidade in itens:
-        marcar_mensalidade_como_paga(mensalidade, forma_pagamento, comprovante)
+        marcar_mensalidade_como_paga(mensalidade, forma_pagamento, comprovante, valores.get(mensalidade.pk))
 
 
 def guardar_pagamento_na_cobranca(cobranca, payment_id, customer_id=None):
@@ -174,7 +199,7 @@ def pagar_pix(request, mensalidade_id):
                 valor_atual = Decimal(str(valor_cobranca)).quantize(Decimal('0.01'))
 
                 if status_existente == 'RECEIVED':
-                    marcar_cobranca_como_paga(cobranca.itens, 'pix', payment_id_existente)
+                    marcar_cobranca_como_paga(cobranca.itens, 'pix', payment_id_existente, valor_existente)
                     return redirect(f'/pagamentos/sucesso/?mensalidade_id={cobranca.id}')
 
                 if status_existente in ['PENDING', 'OVERDUE']:
@@ -224,7 +249,7 @@ def pagar_pix(request, mensalidade_id):
             guardar_pagamento_na_cobranca(cobranca, resultado['id'], resultado.get('customer'))
 
             if resultado.get('status') == 'RECEIVED':
-                marcar_cobranca_como_paga(cobranca.itens, 'pix', resultado['id'])
+                marcar_cobranca_como_paga(cobranca.itens, 'pix', resultado['id'], resultado.get('value'))
                 return redirect(f'/pagamentos/sucesso/?mensalidade_id={cobranca.id}')
 
             qrcode_data = asaas.obter_qrcode_pix(resultado['id'])
@@ -270,7 +295,7 @@ def verificar_pagamento_pix(request, payment_id):
             if not itens:
                 return JsonResponse({'error': 'Pagamento não encontrado'}, status=404)
 
-            marcar_cobranca_como_paga(itens, 'pix', payment_id)
+            marcar_cobranca_como_paga(itens, 'pix', payment_id, resultado.get('value'))
 
             return JsonResponse({
                 'status': 'paid',
@@ -470,7 +495,7 @@ def webhook_asaas(request):
                 )
 
                 if mensalidades_pagas:
-                    marcar_cobranca_como_paga(mensalidades_pagas, 'pix', payment_id)
+                    marcar_cobranca_como_paga(mensalidades_pagas, 'pix', payment_id, payment.get('value'))
                     print(f"[WEBHOOK] Mensalidades {[m.id for m in mensalidades_pagas]} atualizadas para PAGO")
                     return HttpResponse(status=200)
 

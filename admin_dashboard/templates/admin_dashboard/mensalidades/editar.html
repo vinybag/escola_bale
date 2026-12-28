@@ -245,6 +245,22 @@
                     Se o status for “Pago”, informe quando o dinheiro ou a
                     transferência foi recebido.
                 </small>
+
+                <label style="display: block; margin: 1rem 0 0.5rem; font-weight: 600; color: #333;">
+                    Valor pago (R$)
+                </label>
+                <input
+                    type="number"
+                    name="valor_pago"
+                    step="0.01"
+                    min="0"
+                    value="{% if mensalidade.valor_pago is not None %}{{ mensalidade.valor_pago|stringformat:'s' }}{% endif %}"
+                    style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 5px; font-size: 1rem;"
+                >
+                <small style="display: block; margin-top: 0.5rem; color: #2e7d32;">
+                    Em branco, o sistema calcula o valor com a multa da data do pagamento.
+                    Se perdoou a multa ou deu desconto, informe o que recebeu.
+                </small>
             </div>
 
             <!-- Botões -->

@@ -90,11 +90,9 @@ def dashboard(request):
 
     mensalidades_pagas = mensalidades_pagas_qs.count()
 
-    total_recebido = (
-        mensalidades_pagas_qs.aggregate(
-            total=Sum("valor"),
-        )["total"]
-        or Decimal("0.00")
+    total_recebido = sum(
+        (m.valor_recebido for m in mensalidades_pagas_qs),
+        Decimal("0.00"),
     )
 
     mensalidades_pendentes_qs = (
@@ -190,17 +188,16 @@ def dashboard(request):
 
             mes_calculado = mes_anterior.replace(day=1)
 
-        valor_mes = (
-            Mensalidade.objects
-            .filter(
-                mes_referencia__month=mes_calculado.month,
-                mes_referencia__year=mes_calculado.year,
-                status="pago",
-            )
-            .aggregate(
-                total=Sum("valor"),
-            )["total"]
-            or Decimal("0.00")
+        valor_mes = sum(
+            (
+                m.valor_recebido
+                for m in Mensalidade.objects.filter(
+                    mes_referencia__month=mes_calculado.month,
+                    mes_referencia__year=mes_calculado.year,
+                    status="pago",
+                )
+            ),
+            Decimal("0.00"),
         )
 
         faturamento_meses.append(
@@ -571,9 +568,10 @@ def aluna_detalhes(request, pk):
 
         mensalidades = Mensalidade.objects.filter(aluna=aluna).order_by('-mes_referencia')
 
-        total_pago = mensalidades.filter(status='pago').aggregate(
-            total=Sum('valor')
-        )['total'] or Decimal('0.00')
+        total_pago = sum(
+            (m.valor_recebido for m in mensalidades.filter(status='pago')),
+            Decimal('0.00'),
+        )
 
         total_pendente = mensalidades.filter(status='pendente').count()
 
@@ -1701,6 +1699,7 @@ def mensalidade_editar(request, pk):
                 raise ValueError("O valor não pode ser negativo.")
 
             data_pagamento = None
+            valor_pago = None
 
             if status == "pago":
                 if not data_pagamento_str:
@@ -1720,11 +1719,27 @@ def mensalidade_editar(request, pk):
                         "A data de pagamento não pode ser futura."
                     )
 
+                valor_pago_str = request.POST.get("valor_pago", "").strip()
+
+                if valor_pago_str:
+                    try:
+                        valor_pago = Decimal(valor_pago_str.replace(",", "."))
+                    except (InvalidOperation, ValueError):
+                        raise ValueError("O valor pago informado é inválido.")
+
+                    if valor_pago < 0:
+                        raise ValueError("O valor pago não pode ser negativo.")
+
             mensalidade.mes_referencia = mes_referencia
             mensalidade.data_vencimento = data_vencimento
             mensalidade.valor = valor
             mensalidade.status = status
             mensalidade.data_pagamento = data_pagamento
+
+            # Em branco: valor com a multa devida na data do pagamento.
+            if data_pagamento and valor_pago is None:
+                valor_pago = valor + mensalidade.multa_em(data_pagamento)
+            mensalidade.valor_pago = valor_pago
 
             mensalidade.save()
 

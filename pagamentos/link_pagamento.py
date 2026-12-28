@@ -48,10 +48,10 @@ def url_pagamento(mensalidade):
     return f'{settings.SITE_URL}{caminho}'
 
 
-def _baixar(cobranca, payment_id):
+def _baixar(cobranca, payment_id, valor=None):
     from .views import marcar_cobranca_como_paga
 
-    marcar_cobranca_como_paga(cobranca.itens, 'pix', payment_id)
+    marcar_cobranca_como_paga(cobranca.itens, 'pix', payment_id, valor)
 
     return cobranca_unica.Cobranca(cobranca_unica.itens_do_pagamento(payment_id) or cobranca.itens)
 
@@ -87,7 +87,7 @@ def situacao_do_pagamento(mensalidade):
         dados = AsaasAPI().consultar_cobranca(payment_id)
 
         if dados and dados.get('status') in RECEBIDOS:
-            return 'pago', _baixar(cobranca, payment_id)
+            return 'pago', _baixar(cobranca, payment_id, dados.get('value'))
 
     return 'aberto', cobranca
 
@@ -140,7 +140,7 @@ def obter_pix(mensalidade):
     guardar_pagamento_na_cobranca(cobranca, resultado['id'], resultado.get('customer'))
 
     if resultado.get('status') in RECEBIDOS:
-        return {'estado': 'pago', 'cobranca': _baixar(cobranca, resultado['id'])}
+        return {'estado': 'pago', 'cobranca': _baixar(cobranca, resultado['id'], resultado.get('value'))}
 
     qr = asaas.obter_qrcode_pix(resultado['id'])
 

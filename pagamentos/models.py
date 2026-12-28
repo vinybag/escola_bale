@@ -1,7 +1,8 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.utils import timezone
 from usuarios.models import Aluna
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 
@@ -35,6 +36,11 @@ class Mensalidade(models.Model):
     mes_referencia = models.DateField(verbose_name="Mês de referência")
     valor = models.DecimalField(max_digits=10, decimal_places=2)
     data_vencimento = models.DateField()
+    valor_pago = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        verbose_name='Valor pago',
+        help_text='Quanto foi de fato recebido, com multa se houve.',
+    )
     data_pagamento = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pendente')
     forma_pagamento = models.CharField(max_length=20, choices=FORMA_PAGAMENTO_CHOICES, null=True, blank=True)
@@ -88,20 +94,52 @@ class Mensalidade(models.Model):
         return self.dias_atraso > 0
 
     @property
-    def acrescimo_atraso(self):
-        if self.status == 'cancelado':
-            return Decimal('0.00')
-        if self.data_pagamento or self.status == 'pago':
-            return Decimal('0.00')
+    def esta_paga(self):
+        return self.status != 'cancelado' and bool(self.data_pagamento or self.status == 'pago')
 
-        if self.dias_atraso <= 0:
+    def multa_em(self, dia):
+        """Multa da regra para um pagamento feito (ou a fazer) no dia informado."""
+        dias = (dia - self.data_vencimento).days
+        if dias <= 0:
             return Decimal('0.00')
-        if self.dias_atraso <= 9:
+        if dias <= 9:
             return Decimal('10.00')
         return Decimal('15.00')
 
     @property
+    def valor_recebido(self):
+        """
+        O que foi pago. Nas baixas antigas, sem valor registrado, é estimado pela
+        regra da multa na data do pagamento.
+        """
+        if self.valor_pago is not None:
+            return Decimal(self.valor_pago)
+
+        dia = self.data_pagamento
+        if not dia:
+            return Decimal(self.valor)
+        if isinstance(dia, datetime):
+            dia = timezone.localtime(dia).date() if timezone.is_aware(dia) else dia.date()
+        return Decimal(self.valor) + self.multa_em(dia)
+
+    @property
+    def pagamento_estimado(self):
+        return self.esta_paga and self.valor_pago is None and self.valor_recebido != self.valor
+
+    @property
+    def acrescimo_atraso(self):
+        if self.status == 'cancelado':
+            return Decimal('0.00')
+        if self.esta_paga:
+            return max(self.valor_recebido - Decimal(self.valor), Decimal('0.00'))
+        if self.dias_atraso <= 0:
+            return Decimal('0.00')
+        return self.multa_em(date.today())
+
+    @property
     def valor_atualizado(self):
+        if self.esta_paga:
+            return self.valor_recebido.quantize(Decimal('0.01'))
         return (Decimal(self.valor) + self.acrescimo_atraso).quantize(Decimal('0.01'))
 
     @property
@@ -119,6 +157,10 @@ class Mensalidade(models.Model):
             self.status = 'pago'
         elif self.status != 'cancelado':
             self.status = self.status_atual
+
+        # Baixa desfeita: o valor pago deixa de valer.
+        if not self.data_pagamento and self.status != 'pago':
+            self.valor_pago = None
 
         super().save(*args, **kwargs)
 
