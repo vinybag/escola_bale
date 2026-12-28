@@ -1014,18 +1014,17 @@ def mensalidades_list(request):
                 Q(aluna__responsavel__last_name__icontains=busca)
             )
 
-        mes = request.GET.get('mes', '').strip()
+        # Sem filtro na URL: mês e ano atuais. Escolhendo "Todos" (vazio), não filtra.
+        mes = request.GET.get('mes', str(hoje.month)).strip()
+        ano = request.GET.get('ano', str(hoje.year)).strip()
 
         if mes:
-            mensalidades_qs = mensalidades_qs.filter(
-                mes_referencia__month=mes
-            )
-        else:
-            mensalidades_qs = mensalidades_qs.filter(
-                mes_referencia__month=hoje.month,
-                mes_referencia__year=hoje.year
-            )
-            mes = str(hoje.month)
+            mensalidades_qs = mensalidades_qs.filter(mes_referencia__month=int(mes))
+        if ano:
+            mensalidades_qs = mensalidades_qs.filter(mes_referencia__year=int(ano))
+
+        anos = {d.year for d in Mensalidade.objects.dates('mes_referencia', 'year')}
+        anos = [str(a) for a in sorted(anos | {hoje.year}, reverse=True)]
 
         mensalidades_qs = mensalidades_qs.order_by('-mes_referencia', 'aluna__nome')
 
@@ -1041,9 +1040,13 @@ def mensalidades_list(request):
         busca = ''
         status = ''
         mes = ''
+        ano = ''
+        anos = []
 
     context = {
         'mensalidades': mensalidades,
+        'ano_filtro': ano,
+        'anos': anos,
         'busca': busca,
         'status_filtro': status,
         'mes_filtro': mes,

@@ -30,7 +30,7 @@
 
     .mensalidades-filtros form {
         display: grid;
-        grid-template-columns: 2fr 1fr 1fr auto;
+        grid-template-columns: 2fr 1fr 1fr 1fr auto;
         gap: 1rem;
         align-items: end;
     }
@@ -325,6 +325,14 @@
                 <option value="10" {% if mes_filtro == '10' %}selected{% endif %}>Outubro</option>
                 <option value="11" {% if mes_filtro == '11' %}selected{% endif %}>Novembro</option>
                 <option value="12" {% if mes_filtro == '12' %}selected{% endif %}>Dezembro</option>
+            </select>
+        </div>
+
+        <div>
+            <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #4a235f;">Ano</label>
+            <select name="ano" style="width: 100%; padding: 0.75rem; border: 1px solid #d8c7e3; border-radius: 6px; font-size: 1rem; background: #fff;">
+                <option value="">Todos</option>
+                {% for a in anos %}<option value="{{ a }}" {% if ano_filtro == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
             </select>
         </div>
 
