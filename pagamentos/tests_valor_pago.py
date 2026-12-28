@@ -1,5 +1,6 @@
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
@@ -18,7 +19,15 @@ from usuarios.models import Aluna
 class ValorPagoTests(TestCase):
     def setUp(self):
         self.adm = User.objects.create_user('adm', password='x', is_staff=True)
-        self.hoje = timezone.localdate()
+        self.hoje = date(2026, 12, 16)  # quarta-feira
+        agora = timezone.make_aware(datetime(2026, 12, 16, 12))
+        for alvo, valor in (('django.utils.timezone.now', agora),):
+            relogio = patch(alvo, return_value=valor)
+            relogio.start()
+            self.addCleanup(relogio.stop)
+        calendario = patch('pagamentos.models.date', wraps=date)
+        calendario.start().today.return_value = self.hoje
+        self.addCleanup(calendario.stop)
 
     def mensalidade(self, nome='Ana', atraso=3):
         aluna = Aluna.objects.create(nome=nome, ativa=True, responsavel=self.adm)
@@ -71,3 +80,17 @@ class ValorPagoTests(TestCase):
         self.client.post(url, {**dados, 'status': 'pendente'}, secure=True)
         m.refresh_from_db()
         self.assertIsNone(m.valor_pago)
+
+    def test_vencimento_no_domingo_pago_na_segunda_nao_tem_multa(self):
+        m = self.mensalidade()
+        m.data_vencimento = date(2026, 12, 20)  # domingo
+        for dia, multa in ((21, '0.00'), (22, '10.00')):
+            m.data_pagamento = timezone.make_aware(datetime(2026, 12, dia, 21))
+            m.save()
+            self.assertEqual(m.acrescimo_atraso, Decimal(multa))
+            self.assertEqual(m.pago_com_atraso, dia == 22)
+
+        self.client.force_login(self.adm)
+        pagina = self.client.get(reverse('admin_dashboard:mensalidades_list'), {'mes': '12', 'ano': '2026'}, secure=True)
+        self.assertContains(pagina, 'Pago em')
+        self.assertContains(pagina, '22/12/2026')

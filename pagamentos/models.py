@@ -2,6 +2,7 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
 from usuarios.models import Aluna
+from core.feriados import calculadora_da_escola
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -78,6 +79,35 @@ class Mensalidade(models.Model):
         return f"{self.aluna.nome} - {self.mes_referencia.strftime('%m/%Y')}"
 
     @property
+    def vencimento_efetivo(self):
+        """Vencimento que vale para multa e atraso: o próximo dia útil, se cair em dia sem expediente."""
+        guardado = getattr(self, '_vencimento_efetivo', None)
+
+        if not guardado or guardado[0] != self.data_vencimento:
+            guardado = (self.data_vencimento, calculadora_da_escola()(self.data_vencimento))
+            self._vencimento_efetivo = guardado
+
+        return guardado[1]
+
+    def dias_apos_vencimento(self, dia):
+        # Até o próprio vencimento não há o que calcular (nem precisa olhar os feriados).
+        if dia <= self.data_vencimento:
+            return 0
+        return max((dia - self.vencimento_efetivo).days, 0)
+
+    @property
+    def data_pagamento_dia(self):
+        dia = self.data_pagamento
+        if isinstance(dia, datetime):
+            return timezone.localtime(dia).date() if timezone.is_aware(dia) else dia.date()
+        return dia
+
+    @property
+    def pago_com_atraso(self):
+        dia = self.data_pagamento_dia
+        return self.esta_paga and bool(dia) and self.dias_apos_vencimento(dia) > 0
+
+    @property
     def dias_atraso(self):
         if self.status == 'cancelado':
             return 0
@@ -86,8 +116,7 @@ class Mensalidade(models.Model):
         if not self.data_vencimento:
             return 0
 
-        dias = (date.today() - self.data_vencimento).days
-        return dias if dias > 0 else 0
+        return self.dias_apos_vencimento(date.today())
 
     @property
     def esta_atrasada(self):
@@ -99,7 +128,7 @@ class Mensalidade(models.Model):
 
     def multa_em(self, dia):
         """Multa da regra para um pagamento feito (ou a fazer) no dia informado."""
-        dias = (dia - self.data_vencimento).days
+        dias = self.dias_apos_vencimento(dia)
         if dias <= 0:
             return Decimal('0.00')
         if dias <= 9:
@@ -115,11 +144,9 @@ class Mensalidade(models.Model):
         if self.valor_pago is not None:
             return Decimal(self.valor_pago)
 
-        dia = self.data_pagamento
+        dia = self.data_pagamento_dia
         if not dia:
             return Decimal(self.valor)
-        if isinstance(dia, datetime):
-            dia = timezone.localtime(dia).date() if timezone.is_aware(dia) else dia.date()
         return Decimal(self.valor) + self.multa_em(dia)
 
     @property

@@ -387,6 +387,13 @@
                     <div class="mensalidade-dado-valor">{{ mens.data_vencimento|date:"d/m/Y" }}</div>
                 </div>
 
+                {% if mens.pago_com_atraso %}
+                <div class="mensalidade-dado">
+                    <div class="mensalidade-dado-label">Pago em</div>
+                    <div class="mensalidade-dado-valor">{{ mens.data_pagamento_dia|date:"d/m/Y" }}</div>
+                </div>
+                {% endif %}
+
                 <div class="mensalidade-dado">
                     <div class="mensalidade-dado-label">Status</div>
                     <div class="mensalidade-dado-valor">
